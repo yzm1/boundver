@@ -28,6 +28,16 @@ class SecurityPolicyExpiryTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         POLICY.check_policy(text, today)
 
+    def test_release_scope_must_match_the_exact_tag(self):
+        today = datetime.date(2026, 11, 29)
+        scope = "# release_tag: v0.17.1\n"
+        policy = "vulnerabilities:\n  - id: CVE-2026-1234\n    expired_at: 2026-12-06\n"
+        POLICY.check_policy(scope + policy, today, "v0.17.1")
+        for text, tag in ((policy, "v0.17.1"), (scope * 2 + policy, "v0.17.1"),
+                          (scope + policy, "v0.18.0")):
+            with self.subTest(tag=tag, text=text), self.assertRaisesRegex(ValueError, "not approved"):
+                POLICY.check_policy(text, today, tag)
+
     def test_every_entry_and_date_must_be_explicit(self):
         prefix = "vulnerabilities:\n  - id: CVE-2026-1234\n"
         cases = (

@@ -2246,7 +2246,7 @@ print(json.dumps(payload, separators=(",", ":")))
         self.assertIn("--no-index", dockerfile)
         self.assertIn("--no-deps", dockerfile)
         self.assertIn("--no-build-isolation", dockerfile)
-        self.assertEqual(dockerfile.count("ENV SOURCE_DATE_EPOCH=1794139200"), 3)
+        self.assertEqual(dockerfile.count("ENV SOURCE_DATE_EPOCH=1795737599"), 3)
         for volatile_path in (
             "/var/cache/ldconfig/aux-cache",
             "/var/log/apt/history.log",
@@ -2457,17 +2457,17 @@ print(json.dumps(payload, separators=(",", ":")))
         )
         base = (
             "python:3.12.16-slim-trixie@"
-            "sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b"
+            "sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b"
         )
         self.assertEqual(dockerfile.count(f"FROM {base}"), 3)
         snapshot = (REPO_ROOT / "scripts/minimal_git/snapshot.sh").read_text(encoding="utf-8")
-        self.assertIn("snapshot.debian.org/archive/debian/20261108T120000Z", snapshot)
+        self.assertIn("snapshot.debian.org/archive/debian/20261126T235959Z", snapshot)
         self.assertIn(
-            "# http://snapshot.debian.org/archive/debian/20261104T212339Z",
+            "# http://snapshot.debian.org/archive/debian/20261123T000000Z",
             snapshot,
         )
         self.assertIn(
-            "# http://snapshot.debian.org/archive/debian-security/20261104T212339Z",
+            "# http://snapshot.debian.org/archive/debian-security/20261123T000000Z",
             snapshot,
         )
         snapshot_stamps = set(
@@ -2477,7 +2477,7 @@ print(json.dumps(payload, separators=(",", ":")))
                 snapshot,
             )
         )
-        self.assertEqual(snapshot_stamps, {"20261108T120000Z"})
+        self.assertEqual(snapshot_stamps, {"20261126T235959Z"})
         snapshot_time = datetime.datetime.strptime(
             snapshot_stamps.pop(), "%Y%m%dT%H%M%SZ"
         ).replace(tzinfo=datetime.timezone.utc)
@@ -2934,6 +2934,7 @@ print(json.dumps(payload, separators=(",", ":")))
             "python3 -I .release-control/scripts/check_security_policy_expiry.py",
             container,
         )
+        self.assertEqual(yaml.safe_load(container)["env"]["RELEASE_TAG"], "${{ inputs.release_tag }}")
         self.assertIn(
             "python3 -I .release-control/scripts/prepare_oci_scan_layout.py",
             container,
@@ -2962,13 +2963,14 @@ print(json.dumps(payload, separators=(",", ":")))
             "CVE-2026-76642", "CVE-2026-78408", "CVE-2026-78409",
             "CVE-2026-78410", "CVE-2026-9538", "CVE-2026-119373",
             "CVE-2026-119374", "CVE-2026-119379",
+            "CVE-2026-107494", "CVE-2026-124709",
         }
         by_id = {entry["id"]: entry for entry in exceptions}
         # The development snapshot installs Debian's fixed Expat package;
         # the historical v0.16 recovery exception must not survive that update.
         self.assertNotIn("CVE-2026-77214", by_id)
         self.assertEqual(set(by_id), assessed_ids)
-        self.assertEqual(sum(len(entry["purls"]) for entry in exceptions), 47)
+        self.assertEqual(sum(len(entry["purls"]) for entry in exceptions), 53)
         assessed_packages = {
             "CVE-2025-69720": [
                 "pkg:deb/debian/libncursesw6",
@@ -3040,6 +3042,12 @@ print(json.dumps(payload, separators=(",", ":")))
                 "pkg:deb/debian/perl-base",
             ]
         }
+        for identifier in ("CVE-2026-107494", "CVE-2026-124709"):
+            assessed_packages[identifier] = [
+                "pkg:deb/debian/libssl3t64",
+                "pkg:deb/debian/openssl",
+                "pkg:deb/debian/openssl-provider-legacy",
+            ]
         self.assertEqual(
             {identifier: sorted(entry["purls"]) for identifier, entry in by_id.items()},
             assessed_packages,
@@ -3053,7 +3061,7 @@ print(json.dumps(payload, separators=(",", ":")))
                 self.assertIn(limitation, entry["statement"])
             self.assertRegex(entry["id"], r"^CVE-[0-9]{4}-[0-9]+$")
             self.assertIs(type(entry["expired_at"]), datetime.date)
-            self.assertEqual(entry["expired_at"], datetime.date(2026, 11, 22))
+            self.assertEqual(entry["expired_at"], datetime.date(2026, 12, 6))
             self.assertTrue(entry["statement"].strip())
             self.assertGreaterEqual(len(entry["purls"]), 1)
             self.assertEqual(len(entry["purls"]), len(set(entry["purls"])))

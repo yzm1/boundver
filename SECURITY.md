@@ -76,11 +76,15 @@ no capabilities, `no-new-privileges`, a read-only root and repository mount,
 and no writable temporary filesystem. Do not opt into custom providers in that
 environment.
 
-## Temporary v0.17 container risk acceptance
+## Temporary v0.17.1 container risk acceptance
 
 The v0.17 container still contains Debian libraries
 with unpatched HIGH findings. The package/CVE allowlist in `.trivyignore.yaml`
-expires on **November 22, 2026**; it is not a claim that the libraries are fixed.
+covers 53 Debian package/CVE pairs across 13 CVEs on amd64 and arm64.
+The repository owner accepted this scope on November 29 for v0.17.1, conditional
+on independent review and both final-image scans. It expires on
+**December 6, 2026**. The listed libraries remain affected.
+See [the owner decision and scan evidence](https://github.com/yzm1/boundver/issues/183#issuecomment-7252960508).
 An independent, no-exceptions scan still rejects fixable HIGH/CRITICAL findings.
 New findings outside the explicit allowlist block publication.
 
@@ -106,8 +110,7 @@ check requires every raw finding to remain visible or have exactly the
 authorized disposition; unexpected suppression fails closed. Exact raw,
 fixable-only, scoped and VEX JSON bytes are retained in bounded, digest-checked
 job-log envelopes. Both final release architectures still require fresh scans
-and independent review. Existing library exceptions retain their November 22
-expiry and operating restrictions.
+and independent review.
 
 Acceptance applies only to the built-in CLI running non-root, with no network,
 all capabilities dropped and `no-new-privileges`. Custom providers, overridden
@@ -147,3 +150,8 @@ to `perl-base`. The remaining policy is a subset of the original acceptance:
 No new findings are accepted by this reduction. Final exact-image checks on
 both amd64 and arm64 remain mandatory; the removed libraries are not being
 declared patched. Prefer patched, reviewed distribution inputs whenever available.
+
+The v0.17.1 acceptance covers those 47 pairs and six OpenSSL pairs for
+CVE-2026-107494 and CVE-2026-124709. Debian trixie lists these findings
+as affected. The restricted built-in CLI does not serve QUIC and runs with
+networking disabled. This acceptance applies to v0.17.1 only.
