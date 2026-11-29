@@ -86,6 +86,7 @@ nav:
           - Generation deadline contract: generation-deadline-design.md
           - Testing obligation dispositions: design/testing-obligation-dispositions.md
           - Semantic provider RFC: design/semantic-provider-rfc.md
+          - Embedded source inputs: design/embedded-source-inputs.md
           - Semantic provider threat model: design/semantic-provider-threat-model.md
 
 plugins:
