@@ -26,7 +26,7 @@ not intended for production installation.
 
 Pin the exact patch release used to write the lockfile. The compatibility alias
 such as `v0.17` advances to the newest patch in that line and is intentionally
-mutable. An exact tag such as `v0.17.0` never moves.
+mutable. An exact tag such as `v0.18.0` never moves.
 
 From v0.15, the same Action can emit a source-bound historical test plan. Use
 the exact immutable patch tag, check out full history, and request artifact
@@ -143,7 +143,7 @@ an exact semantic version:
 
 ```yaml
 include:
-  - component: gitlab.com/boundver-project/boundver/boundver@0.17.0
+  - component: gitlab.com/boundver-project/boundver/boundver@0.18.0
     inputs:
       stage: test
       operation: review

@@ -2931,7 +2931,7 @@ print(json.dumps(payload, separators=(",", ":")))
         )
         self.assertNotIn('--volume "$GITHUB_WORKSPACE:/policy:ro"', container)
         self.assertIn(
-            "python3 -I .release-control/scripts/check_security_policy_expiry.py",
+            'python3 -I .release-control/scripts/check_security_policy_expiry.py --release-tag "$RELEASE_TAG"',
             container,
         )
         self.assertIn(
@@ -2962,13 +2962,14 @@ print(json.dumps(payload, separators=(",", ":")))
             "CVE-2026-76642", "CVE-2026-78408", "CVE-2026-78409",
             "CVE-2026-78410", "CVE-2026-9538", "CVE-2026-119373",
             "CVE-2026-119374", "CVE-2026-119379",
+            "CVE-2026-107494", "CVE-2026-124709",
         }
         by_id = {entry["id"]: entry for entry in exceptions}
         # The development snapshot installs Debian's fixed Expat package;
         # the historical v0.16 recovery exception must not survive that update.
         self.assertNotIn("CVE-2026-77214", by_id)
         self.assertEqual(set(by_id), assessed_ids)
-        self.assertEqual(sum(len(entry["purls"]) for entry in exceptions), 47)
+        self.assertEqual(sum(len(entry["purls"]) for entry in exceptions), 53)
         assessed_packages = {
             "CVE-2025-69720": [
                 "pkg:deb/debian/libncursesw6",
@@ -3040,6 +3041,12 @@ print(json.dumps(payload, separators=(",", ":")))
                 "pkg:deb/debian/perl-base",
             ]
         }
+        for identifier in ("CVE-2026-107494", "CVE-2026-124709"):
+            assessed_packages[identifier] = [
+                "pkg:deb/debian/libssl3t64",
+                "pkg:deb/debian/openssl",
+                "pkg:deb/debian/openssl-provider-legacy",
+            ]
         self.assertEqual(
             {identifier: sorted(entry["purls"]) for identifier, entry in by_id.items()},
             assessed_packages,
@@ -3053,7 +3060,7 @@ print(json.dumps(payload, separators=(",", ":")))
                 self.assertIn(limitation, entry["statement"])
             self.assertRegex(entry["id"], r"^CVE-[0-9]{4}-[0-9]+$")
             self.assertIs(type(entry["expired_at"]), datetime.date)
-            self.assertEqual(entry["expired_at"], datetime.date(2026, 11, 22))
+            self.assertEqual(entry["expired_at"], datetime.date(2026, 12, 6))
             self.assertTrue(entry["statement"].strip())
             self.assertGreaterEqual(len(entry["purls"]), 1)
             self.assertEqual(len(entry["purls"]), len(set(entry["purls"])))

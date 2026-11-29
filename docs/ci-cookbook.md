@@ -240,7 +240,7 @@ script starts:
 
 ```yaml
 include:
-  - component: gitlab.com/boundver-project/boundver/boundver@0.17.0
+  - component: gitlab.com/boundver-project/boundver/boundver@0.18.0
     inputs:
       job-name: boundver-review
       operation: review
@@ -275,8 +275,8 @@ steps:
   - uses: actions/setup-python@v6
     with:
       python-version: "3.12"
-  - run: python -m pip install --upgrade "boundver[schema,yaml]==0.17.0"
-  - run: python -c "import boundver; assert boundver.__version__ == '0.17.0', boundver.__version__"
+  - run: python -m pip install --upgrade "boundver[schema,yaml]==0.18.0"
+  - run: python -c "import boundver; assert boundver.__version__ == '0.18.0', boundver.__version__"
   - run: python -m boundver verify --source head
 ```
 
@@ -401,8 +401,8 @@ boundary-verify:
   image: python:3.12-slim
   before_script:
     - apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
-    - python -m pip install --upgrade "boundver[schema,yaml]==0.17.0"
-    - python -c "import boundver; assert boundver.__version__ == '0.17.0', boundver.__version__"
+    - python -m pip install --upgrade "boundver[schema,yaml]==0.18.0"
+    - python -c "import boundver; assert boundver.__version__ == '0.18.0', boundver.__version__"
   script:
     - python -m boundver verify --source head
   rules:
@@ -434,7 +434,7 @@ version assertion from [Pin a package instead of the
 Action](#pin-a-package-instead-of-the-action). Then invoke it through
 `python -m boundver` from that interpreter.
 
-Use an exact patch tag such as `v0.17.0` for reproducible hook execution. A
+Use an exact patch tag such as `v0.18.0` for reproducible hook execution. A
 two-component alias such as `v0.17` is intentionally mutable and advances to
 the newest patch release in that line. Do not pin the hook to one patch while a
 separate CI assertion or system installation expects another; update those

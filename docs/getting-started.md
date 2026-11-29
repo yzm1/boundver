@@ -34,8 +34,8 @@ environment, replace the install above with an exact upgraded pin and assert
 what Python imports before writing a lock:
 
 ```bash
-python -m pip install --upgrade "boundver[schema,yaml]==0.17.0"
-python -c "import boundver; assert boundver.__version__ == '0.17.0', boundver.__version__"
+python -m pip install --upgrade "boundver[schema,yaml]==0.18.0"
+python -c "import boundver; assert boundver.__version__ == '0.18.0', boundver.__version__"
 ```
 
 Run persistent automation through `python -m boundver ...` with that same
