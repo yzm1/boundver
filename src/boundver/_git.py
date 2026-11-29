@@ -1578,6 +1578,8 @@ def _resolve_head_oid(repo_root: Path) -> Optional[str]:
             try:
                 if _head_is_provably_unborn(repo_root):
                     return None
+            except GitDeadlineError:
+                raise
             except ValueError as classification_error:
                 raise ValueError(
                     "Cannot resolve HEAD commit: git rev-parse returned no "

@@ -521,6 +521,33 @@ def test_validate_config_labels_git_timeout_as_unavailable(
     assert "10-second wall-clock limit" in result.stderr
 
 
+def test_unborn_head_classification_timeout_is_unavailable(tmp_path, monkeypatch):
+    from boundver import _git
+    from boundver._utils import GitDeadlineError
+
+    init_git_repo(tmp_path)
+    component = tmp_path / "api"
+    component.mkdir()
+    (component / "schema.json").write_text("{}", encoding="utf-8")
+    config = {"project": "unborn", "components": {
+        "api": {"path": "api", "boundary": {"provider": "path-hash", "paths": ["schema.json"]}},
+    }}
+    (tmp_path / "boundary.config.json").write_text(json.dumps(config), encoding="utf-8")
+    run_git = _git._git_run
+
+    def time_out_classification(repo_root, args, **kwargs):
+        if list(args) == ["symbolic-ref", "--quiet", "HEAD"]:
+            raise GitDeadlineError("Git command exceeds the 10-second wall-clock limit")
+        return run_git(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(_git, "_git_run", time_out_classification)
+    result = run_cli_in_process(tmp_path, "validate-config", "--source", "working-tree")
+    assert result.returncode == 2
+    assert not result.stdout
+    assert "CONFIG VALIDATION UNAVAILABLE [git-timeout]" in result.stderr
+    assert "10-second wall-clock limit" in result.stderr
+
+
 @pytest.mark.parametrize("command", ["validate-config", "check-config"])
 def test_validation_warning_capture_timeout_fails_closed(invocation, tmp_path, monkeypatch, command):
     from boundver import _config
