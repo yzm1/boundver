@@ -521,6 +521,32 @@ def test_validate_config_labels_git_timeout_as_unavailable(
     assert "10-second wall-clock limit" in result.stderr
 
 
+@pytest.mark.parametrize("command", ["validate-config", "check-config"])
+def test_validation_warning_capture_timeout_fails_closed(invocation, tmp_path, monkeypatch, command):
+    from boundver import _config
+    from boundver._utils import GitDeadlineError
+
+    config = invocation["config"]
+    config["components"]["api"]["behavior"] = {"paths": ["schema.json"]}
+    (tmp_path / "boundary.config.json").write_text(json.dumps(config), encoding="utf-8")
+    capture = _config._capture_working_tree_tracking
+    calls = 0
+
+    def time_out_on_warning_capture(repo_root):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise GitDeadlineError("Git command exceeds the 10-second wall-clock limit")
+        return capture(repo_root)
+
+    monkeypatch.setattr(_config, "_capture_working_tree_tracking", time_out_on_warning_capture)
+    result = run_cli_in_process(tmp_path, command, "--source", "working-tree")
+    assert calls == 2
+    assert result.returncode == 2
+    assert not result.stdout
+    assert "CONFIG VALIDATION UNAVAILABLE [git-timeout]" in result.stderr
+
+
 def test_internal_timed_dispatch_publishes_only_validated_result(invocation, tmp_path, capsys):
     from boundver import core
     from boundver._cli_parser import build_parser

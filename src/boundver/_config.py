@@ -2078,6 +2078,8 @@ def config_warnings(
             tracking_captured = True
             try:
                 tracking_snapshot = _capture_working_tree_tracking(repo_root)
+            except GitDeadlineError:
+                raise
             except (OSError, ValueError) as exc:
                 warnings.append(
                     "Working-tree Git tracking state cannot be read: "
@@ -2095,6 +2097,8 @@ def config_warnings(
                 _glob_operation=glob_operation,
                 tracking_snapshot=tracking_snapshot,
             )
+        except GitDeadlineError:
+            raise
         except GuardrailError as exc:
             warnings.append(
                 f"Component '{name}' behavior coverage could not be inspected: "
@@ -2113,6 +2117,8 @@ def config_warnings(
                 _glob_operation=glob_operation,
                 tracking_snapshot=tracking_snapshot,
             )
+        except GitDeadlineError:
+            raise
         except GuardrailError as exc:
             warnings.append(
                 f"Component '{name}' behavior coverage could not be inspected: "

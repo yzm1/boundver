@@ -2907,7 +2907,10 @@ def _cmd_validate_config(args, repo_root: Path) -> None:
         for err in errors:
             print(f"  - {err}")
         sys.exit(EXIT_USAGE)
-    warnings = config_warnings(config, repo_root, source=source, snapshot=snapshot)
+    try:
+        warnings = config_warnings(config, repo_root, source=source, snapshot=snapshot)
+    except GitDeadlineError as exc:
+        _report_validation_git_timeout(exc)
     if warnings:
         print(_yellow(f"CONFIG WARNINGS ({len(warnings)}):"))
         for warning in warnings:
