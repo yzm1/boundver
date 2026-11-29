@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import os
 from pathlib import Path
 import re
 import sys
@@ -81,4 +82,8 @@ def main(release_tag: str | None = None) -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--release-tag", help="Require the policy to authorize this exact tag")
-    raise SystemExit(main(parser.parse_args().release_tag))
+    release_tag = parser.parse_args().release_tag
+    workflow_tag = os.environ.get("RELEASE_TAG")
+    if workflow_tag is not None and release_tag is not None and workflow_tag != release_tag:
+        parser.error("--release-tag must match the workflow release tag")
+    raise SystemExit(main(workflow_tag if workflow_tag is not None else release_tag))
