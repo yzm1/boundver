@@ -2931,9 +2931,10 @@ print(json.dumps(payload, separators=(",", ":")))
         )
         self.assertNotIn('--volume "$GITHUB_WORKSPACE:/policy:ro"', container)
         self.assertIn(
-            'python3 -I .release-control/scripts/check_security_policy_expiry.py --release-tag "$RELEASE_TAG"',
+            "python3 -I .release-control/scripts/check_security_policy_expiry.py",
             container,
         )
+        self.assertEqual(yaml.safe_load(container)["env"]["RELEASE_TAG"], "${{ inputs.release_tag }}")
         self.assertIn(
             "python3 -I .release-control/scripts/prepare_oci_scan_layout.py",
             container,
