@@ -104,13 +104,15 @@ def test_working_tree_validation_refuses_unmerged_index_membership(adoption, tmp
     path = "components/component-00/contract.txt"
     blob = module.runtime._run(tmp_path, "rev-parse", f"HEAD:{path}")
     module.runtime._run(tmp_path, "update-index", "--force-remove", "--", path)
+    index_entries = f"100644 {blob} 1\t{path}\0" f"100644 {blob} 2\t{path}\0"
     subprocess.run(
-        ["git", "update-index", "--index-info"],
+        ["git", "update-index", "-z", "--index-info"],
         cwd=tmp_path,
-        input=f"100644 {blob} 1\t{path}\n100644 {blob} 2\t{path}\n",
-        text=True,
+        input=index_entries.encode("ascii"),
         check=True,
     )
+    unmerged = module.runtime._run(tmp_path, "ls-files", "--unmerged", "--", path)
+    assert unmerged.splitlines() == [f"100644 {blob} {stage}\t{path}" for stage in (1, 2)]
     config = json.loads((tmp_path / "boundary.config.json").read_text(encoding="utf-8"))
     errors = _config.validate_config(config, tmp_path)
     assert any(error.startswith("Working-tree Git tracking state cannot be read:") for error in errors)
