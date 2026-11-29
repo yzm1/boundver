@@ -1,8 +1,7 @@
-# Subset of the original 17-CVE package scope reviewed in PR #177.
-# Reduced to 11 IDs / 47 pairs using the complete amd64 candidate's inventory.
-# Owner acceptance is conditional through 2026-11-22. No vendor fix is waived.
-# Built-in CLI only: non-root, no network/capabilities, no custom providers or overridden entrypoints.
-# No new acceptance: exact final amd64 and arm64 release scans remain required.
+# v0.17.1 conditional owner acceptance recorded in issue #183 on 2026-11-29.
+# 13 CVEs / 53 Debian package pairs on amd64 and arm64 through 2026-12-06.
+# Built-in CLI only: non-root, no network or capabilities, no custom providers or overridden entrypoints.
+# Independent review and both final release-image scans are required.
 vulnerabilities:
   - id: CVE-2026-76642
     purls:
@@ -15,7 +14,7 @@ vulnerabilities:
       - pkg:deb/debian/login
       - pkg:deb/debian/mount
       - pkg:deb/debian/util-linux
-    expired_at: 2026-11-22
+    expired_at: 2026-12-06
     statement: The approved runtime is non-root with all capabilities dropped and set-ID bits stripped; libraries remain vulnerable with no vendor fix reported. Conditional scope excludes arbitrary providers and entrypoints; independent review and exact-image scans remain required.
   - id: CVE-2026-78408
     purls:
@@ -28,7 +27,7 @@ vulnerabilities:
       - pkg:deb/debian/login
       - pkg:deb/debian/mount
       - pkg:deb/debian/util-linux
-    expired_at: 2026-11-22
+    expired_at: 2026-12-06
     statement: The approved runtime is non-root with all capabilities dropped and set-ID bits stripped; libraries remain vulnerable with no vendor fix reported. Conditional scope excludes arbitrary providers and entrypoints; independent review and exact-image scans remain required.
   - id: CVE-2026-78409
     purls:
@@ -41,7 +40,7 @@ vulnerabilities:
       - pkg:deb/debian/login
       - pkg:deb/debian/mount
       - pkg:deb/debian/util-linux
-    expired_at: 2026-11-22
+    expired_at: 2026-12-06
     statement: The approved runtime is non-root with all capabilities dropped and set-ID bits stripped; libraries remain vulnerable with no vendor fix reported. Conditional scope excludes arbitrary providers and entrypoints; independent review and exact-image scans remain required.
   - id: CVE-2026-78410
     purls:
@@ -54,12 +53,12 @@ vulnerabilities:
       - pkg:deb/debian/login
       - pkg:deb/debian/mount
       - pkg:deb/debian/util-linux
-    expired_at: 2026-11-22
+    expired_at: 2026-12-06
     statement: The approved runtime is non-root with all capabilities dropped and set-ID bits stripped; libraries remain vulnerable with no vendor fix reported. Conditional scope excludes arbitrary providers and entrypoints; independent review and exact-image scans remain required.
   - id: CVE-2026-54369
     purls:
       - pkg:deb/debian/libacl1
-    expired_at: 2026-11-22
+    expired_at: 2026-12-06
     statement: The approved runtime is non-root with all capabilities dropped and set-ID bits stripped; libraries remain vulnerable with no vendor fix reported. Conditional scope excludes arbitrary providers and entrypoints; independent review and exact-image scans remain required.
   - id: CVE-2025-69720
     purls:
@@ -67,31 +66,45 @@ vulnerabilities:
       - pkg:deb/debian/libtinfo6
       - pkg:deb/debian/ncurses-base
       - pkg:deb/debian/ncurses-bin
-    expired_at: 2026-11-22
+    expired_at: 2026-12-06
     statement: The approved entrypoint is noninteractive and does not intentionally load terminfo; libraries remain vulnerable with no vendor fix reported. Conditional scope excludes arbitrary providers and entrypoints; independent review and exact-image scans remain required.
   - id: CVE-2026-9538
     purls:
       - pkg:deb/debian/perl-base
-    expired_at: 2026-11-22
+    expired_at: 2026-12-06
     statement: Built-in local Git operations do not intentionally invoke Perl; libraries remain vulnerable with no vendor fix reported. Conditional scope excludes arbitrary providers and entrypoints; independent review and exact-image scans remain required.
   - id: CVE-2026-119373
     purls:
       - pkg:deb/debian/libsqlite3-0
-    expired_at: 2026-11-22
+    expired_at: 2026-12-06
     statement: Built-in declaration processing does not intentionally use SQLite; libraries remain vulnerable with no vendor fix reported. Conditional scope excludes arbitrary providers and entrypoints; independent review and exact-image scans remain required.
   - id: CVE-2026-119374
     purls:
       - pkg:deb/debian/libsqlite3-0
-    expired_at: 2026-11-22
+    expired_at: 2026-12-06
     statement: Built-in declaration processing does not intentionally use SQLite; libraries remain vulnerable with no vendor fix reported. Conditional scope excludes arbitrary providers and entrypoints; independent review and exact-image scans remain required.
   - id: CVE-2026-119379
     purls:
       - pkg:deb/debian/libsqlite3-0
-    expired_at: 2026-11-22
+    expired_at: 2026-12-06
     statement: Built-in declaration processing does not intentionally use SQLite; libraries remain vulnerable with no vendor fix reported. Conditional scope excludes arbitrary providers and entrypoints; independent review and exact-image scans remain required.
   - id: CVE-2026-16742
     purls:
       - pkg:deb/debian/libsystemd0
       - pkg:deb/debian/libudev1
-    expired_at: 2026-11-22
+    expired_at: 2026-12-06
     statement: The affected systemd-homed executable is absent from the non-root image; libraries remain vulnerable with no vendor fix reported. Conditional scope excludes arbitrary providers and entrypoints; independent review and exact-image scans remain required.
+  - id: CVE-2026-107494
+    purls:
+      - pkg:deb/debian/libssl3t64
+      - pkg:deb/debian/openssl
+      - pkg:deb/debian/openssl-provider-legacy
+    expired_at: 2026-12-06
+    statement: Debian trixie OpenSSL remains affected. The built-in CLI does not serve QUIC and runs with networking disabled. Independent review and both final release-image scans remain required.
+  - id: CVE-2026-124709
+    purls:
+      - pkg:deb/debian/libssl3t64
+      - pkg:deb/debian/openssl
+      - pkg:deb/debian/openssl-provider-legacy
+    expired_at: 2026-12-06
+    statement: Debian trixie OpenSSL remains affected. The built-in CLI does not serve QUIC and runs with networking disabled. Independent review and both final release-image scans remain required.
