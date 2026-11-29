@@ -16,7 +16,7 @@
 # Keep the multi-architecture base digest and Debian package snapshot explicit.
 # The base records the older snapshot it was built from; the runtime refreshes
 # inherited packages from the newer immutable security-review snapshot below.
-FROM python:3.12.16-slim-trixie@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b AS git-builder
+FROM python:3.15.1-slim-trixie@sha256:533b0b2f9b5d46fd097091cf826f27902f1d6c3bca714b6dc74551356aa97a51 AS git-builder
 
 ENV SOURCE_DATE_EPOCH=1795737599
 ARG GIT_SOURCE_VERSION=1:2.50.2
@@ -29,7 +29,7 @@ COPY scripts/minimal_git /recipe/scripts/minimal_git
 RUN sh /recipe/scripts/minimal_git/build.sh
 
 
-FROM python:3.12.16-slim-trixie@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b AS builder
+FROM python:3.15.1-slim-trixie@sha256:533b0b2f9b5d46fd097091cf826f27902f1d6c3bca714b6dc74551356aa97a51 AS builder
 
 # Clamp archive timestamps to the pinned snapshot's UTC timestamp so identical
 # source inputs produce the same local wheel bytes.
@@ -67,7 +67,7 @@ RUN python -I -m pip wheel \
       .
 
 
-FROM python:3.12.16-slim-trixie@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
+FROM python:3.15.1-slim-trixie@sha256:533b0b2f9b5d46fd097091cf826f27902f1d6c3bca714b6dc74551356aa97a51
 
 # pip compiles installed modules in this stage. Force hash-based bytecode so
 # retries do not embed the wall clock in hundreds of .pyc headers.
