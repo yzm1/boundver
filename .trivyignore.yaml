@@ -1,3 +1,4 @@
+# release_tag: v0.17.1
 # v0.17.1 conditional owner acceptance recorded in issue #183 on 2026-11-29.
 # 13 CVEs / 53 Debian package pairs on amd64 and arm64 through 2026-12-06.
 # Built-in CLI only: non-root, no network or capabilities, no custom providers or overridden entrypoints.
@@ -100,11 +101,11 @@ vulnerabilities:
       - pkg:deb/debian/openssl
       - pkg:deb/debian/openssl-provider-legacy
     expired_at: 2026-12-06
-    statement: Debian trixie OpenSSL remains affected. The built-in CLI does not serve QUIC and runs with networking disabled. Independent review and both final release-image scans remain required.
+    statement: Debian trixie OpenSSL libraries remain vulnerable. The built-in CLI does not serve QUIC and runs with networking disabled. Custom providers and overridden entrypoints are excluded; independent review and exact-image scans remain required.
   - id: CVE-2026-124709
     purls:
       - pkg:deb/debian/libssl3t64
       - pkg:deb/debian/openssl
       - pkg:deb/debian/openssl-provider-legacy
     expired_at: 2026-12-06
-    statement: Debian trixie OpenSSL remains affected. The built-in CLI does not serve QUIC and runs with networking disabled. Independent review and both final release-image scans remain required.
+    statement: Debian trixie OpenSSL libraries remain vulnerable. The built-in CLI does not serve QUIC and runs with networking disabled. Custom providers and overridden entrypoints are excluded; independent review and exact-image scans remain required.

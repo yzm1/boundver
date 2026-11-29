@@ -213,7 +213,7 @@ GitLab, pre-commit, range review, outputs, and shallow-history failures.
 - GitLab CI/CD: [Catalog project](https://gitlab.com/boundver-project/boundver)
 - Container: `docker run --rm ghcr.io/yzm1/boundver:0.17.1 --version`
 - Homebrew: `brew install yzm1/boundver/boundver`
-- Standalone archive: download `boundver-0.17.0.pyz` from
+- Standalone archive: download `boundver-0.17.1.pyz` from
   [GitHub Releases](https://github.com/yzm1/boundver/releases)
 
 The project supports Python 3.10 or newer and Git 2.32 or newer. Boundver checks
