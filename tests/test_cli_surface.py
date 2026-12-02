@@ -291,7 +291,7 @@ class CompletionParityTests(unittest.TestCase):
         checked = 0
         for command, dests in sorted(live.items()):
             declared = _COMMAND_POSITIONALS.get(command, ())
-            for index, (label, _completion) in enumerate(declared):
+            for index, (_selector, label, _completion) in enumerate(declared):
                 if label.split(" ")[0] == dests[index]:
                     checked += 1
                     continue
@@ -308,7 +308,7 @@ class CompletionParityTests(unittest.TestCase):
         for command, dests in multiple.items():
             with self.subTest(command=command):
                 declared = _COMMAND_POSITIONALS[command]
-                for index, (label, _completion) in enumerate(declared):
+                for index, (_selector, label, _completion) in enumerate(declared):
                     self.assertEqual(label.split(" ")[0], dests[index])
 
 

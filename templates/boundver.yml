@@ -41,6 +41,10 @@ spec:
       description: Compare the unique merge base of base and target to target.
       type: boolean
       default: false
+    computed-target:
+      description: Recompute the immutable review target for routing and emit a v2 plan.
+      type: boolean
+      default: false
     transitive:
       description: Include the downstream consumer closure in impact output.
       type: boolean
@@ -69,6 +73,7 @@ spec:
     BOUNDVER_CHANGED_FROM: "$[[ inputs.changed-from ]]"
     BOUNDVER_BASE: "$[[ inputs.base ]]"
     BOUNDVER_TARGET: "$[[ inputs.target ]]"
+    BOUNDVER_COMPUTED_TARGET: "$[[ inputs.computed-target ]]"
     BOUNDVER_MERGE_BASE: "$[[ inputs.merge-base ]]"
     BOUNDVER_TRANSITIVE: "$[[ inputs.transitive ]]"
     BOUNDVER_FAIL_FAST: "$[[ inputs.fail-fast ]]"
@@ -115,6 +120,15 @@ spec:
         verify|review) ;;
         *) echo "operation must be verify or review" >&2; exit 2 ;;
       esac
+      BOUNDVER_COMPUTED_TARGET=${BOUNDVER_COMPUTED_TARGET-false}
+      case "$BOUNDVER_COMPUTED_TARGET" in
+        true|false) ;;
+        *) echo "computed-target must be true or false" >&2; exit 2 ;;
+      esac
+      if [ "$BOUNDVER_COMPUTED_TARGET" = true ] && [ "$BOUNDVER_OPERATION" != review ]; then
+        echo "computed-target requires operation review" >&2
+        exit 2
+      fi
       case "$BOUNDVER_MERGE_BASE" in
         true|false) ;;
         *) echo "merge-base must be true or false" >&2; exit 2 ;;
@@ -163,6 +177,9 @@ spec:
           --lock "$BOUNDVER_LOCK" \
           --format plan \
           --summary-file "$summary_file"
+        if [ "$BOUNDVER_COMPUTED_TARGET" = true ]; then
+          set -- "$@" --computed-target
+        fi
         if [ "$BOUNDVER_MERGE_BASE" = true ]; then
           set -- "$@" --merge-base
         fi

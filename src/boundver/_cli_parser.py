@@ -216,14 +216,15 @@ def build_parser(*, version: str, epilog: str) -> argparse.ArgumentParser:
 
     review = sub.add_parser(
         "review",
-        help="Compare reconciled facet identities across a Git range",
+        help="Compare facet identities across an immutable Git range",
         description=(
             "Compare two immutable Git endpoints and report historical facet, "
             "consumer, and slice impact.\n\n"
             "A complete review exits 0 whether or not identities changed. "
-            "Missing history, invalid endpoints, or unreconciled config/lock "
-            "state exit 2. Reconcile and commit both endpoint locks first; "
-            "use verify separately as the current-tree integrity gate."
+            "Missing history, invalid endpoints, or incomplete evidence exit 2. "
+            "Default review requires reconciled locks at both endpoints. "
+            "Use --computed-target for routing against a committed target tree "
+            "with a reconciled base. Run verify separately for lock integrity."
         ),
         epilog=(
             "Examples:\n"
@@ -242,6 +243,12 @@ def build_parser(*, version: str, epilog: str) -> argparse.ArgumentParser:
     )
     review.add_argument("--base", default=None, help="Explicit base Git ref")
     review.add_argument("--target", default=None, help="Explicit target Git ref")
+    review.add_argument("--plan-version", type=int, choices=[1, 2], help="Opt into a versioned routing plan")
+    review.add_argument(
+        "--computed-target",
+        action="store_true",
+        help="Compute routing evidence from the immutable target (requires JSON or plan output)",
+    )
     review.add_argument(
         "--merge-base",
         action="store_true",
@@ -292,6 +299,13 @@ def build_parser(*, version: str, epilog: str) -> argparse.ArgumentParser:
     )
 
     # diff
+    predict = sub.add_parser("predict", help="Predict routing for hypothetical repository paths")
+    predict.add_argument("paths", nargs="*", help="Proposed repository-relative paths")
+    predict.add_argument("--paths-file", help="Read one UTF-8 path per line, or - for stdin")
+    predict.add_argument("--config", default="boundary.config.json")
+    predict.add_argument("--transitive", action="store_true")
+    predict.add_argument("--format", choices=["text", "json"], default="text")
+
     dif = sub.add_parser("diff", help="Diff two lockfiles")
     dif.add_argument("old", help="Old lockfile")
     dif.add_argument("new", help="New lockfile")

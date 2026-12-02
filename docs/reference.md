@@ -406,7 +406,7 @@ trees reached by those IDs. A ref moving concurrently cannot create a hybrid
 result. Text and JSON output identify the requested refs, resolved commits,
 tree IDs, and exact `COMMIT:path` config and lock inputs for both endpoints.
 
-Both endpoints must contain a valid `boundary-lock/v4` /
+In default review, both endpoints must contain a valid `boundary-lock/v4` /
 `boundver-semantic-config/v3` pair whose `config_digest`, component set,
 consumer graph, slice membership, and project agree. This deliberately rejects
 an unreconciled partial update, legacy or incompatible contracts, malformed
@@ -432,11 +432,10 @@ Two repository disciplines follow from that rule:
 
 - An endpoint-reconciled pull-request workflow commits the updated lock on the
   branch, verifies `HEAD`, and can then use `review --format plan` for routing.
-- A periodic-lock workflow can compare its accepted checkpoints. It cannot use
-  an unreconciled pull-request tip as a target; `--merge-base` changes only the
-  base and does not relax target validation. Use `verify --changed-from` for
-  current-tree integrity and path reporting, and keep conservative test routing
-  until the target lock is reconciled.
+- A periodic-lock workflow can compare its accepted checkpoints with default
+  review or use [computed review](#computed-and-hypothetical-routing) to route
+  tests for an unreconciled pull-request tip. Run `verify` separately to enforce
+  the target lock contract.
 
 Historical recomputation does not import repository-declared Python by
 default. A config using custom providers therefore fails closed unless trusted
@@ -522,6 +521,29 @@ reported separately and never disguised as plan incompleteness.
 Successful analysis exits `0` even when identities changed because `review` is
 a read-only query. Unreliable analysis exits `2`. Run ordinary `verify`
 separately as the current-candidate integrity gate.
+
+### Computed and hypothetical routing
+
+```bash
+boundver review --base origin/main --target HEAD --merge-base \
+  --computed-target --transitive --format plan
+boundver predict --transitive --format json services/api/new-handler.py
+```
+
+Computed review requires a reconciled base and recomputes the target from its
+committed tree. The plan records the stored target lock status, computed
+state digest, and provider identities. Configure the GitHub Action or GitLab
+component with `operation: review` and `computed-target: true` for the same mode.
+
+Prediction uses committed HEAD declarations and supports one UTF-8 path per
+line through `--paths-file FILE` or `--paths-file -`. Pass both names for a
+rename. Results include possible facets, direct declaration matches, consumers
+and slices. Use the planned verification to observe actual changes.
+
+Both operations emit `boundver-plan/v2` for routing. To opt a reconciled review
+into v2, use `--format plan --plan-version 2`. Check the plan's evidence class
+and completeness before using its selection. The default review plan remains v1.
+See the [v2 plan schema](https://github.com/yzm1/boundver/blob/main/spec/cli-output.plan-v2.schema.json).
 
 Direct endpoint comparison needs both endpoint commits and trees, not every
 intervening commit. Merge-base mode additionally needs a unique common

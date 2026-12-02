@@ -51,6 +51,9 @@ inputs:
     description: Compare the unique merge base of base and target to target.
     required: false
     default: "false"
+  computed-target:
+    description: Recompute the immutable review target for routing and emit a v2 plan.
+    default: "false"
   transitive:
     description: Include the downstream consumer closure in boundary and compatibility impact output.
     required: false
@@ -103,7 +106,7 @@ outputs:
     description: Runner-local bounded review summary; empty for verification.
     value: ${{ steps.verify.outputs.summary-file }}
   result-schema:
-    description: boundver-plan/v1 for a complete review plan; empty for verification or incomplete transport.
+    description: Version of a complete review plan; empty for verification or incomplete transport.
     value: ${{ steps.verify.outputs.result-schema }}
   transport-complete:
     description: Whether result-file contains the complete JSON emitted by boundver.
@@ -178,6 +181,7 @@ runs:
         BOUNDVER_CHANGED_FROM: ${{ inputs.changed-from }}
         BOUNDVER_BASE: ${{ inputs.base }}
         BOUNDVER_TARGET: ${{ inputs.target }}
+        BOUNDVER_COMPUTED_TARGET: ${{ inputs.computed-target }}
         BOUNDVER_MERGE_BASE: ${{ inputs.merge-base }}
         BOUNDVER_TRANSITIVE: ${{ inputs.transitive }}
         BOUNDVER_FAIL_FAST: ${{ inputs.fail-fast }}
@@ -212,6 +216,15 @@ runs:
           true|false) ;;
           *) echo "strict-config-source must be true or false" >&2; exit 2 ;;
         esac
+        BOUNDVER_COMPUTED_TARGET=${BOUNDVER_COMPUTED_TARGET-false}
+        case "$BOUNDVER_COMPUTED_TARGET" in
+          true|false) ;;
+          *) echo "computed-target must be true or false" >&2; exit 2 ;;
+        esac
+        if [[ "$BOUNDVER_COMPUTED_TARGET" == true && "$BOUNDVER_OPERATION" != review ]]; then
+          echo "computed-target requires operation review" >&2
+          exit 2
+        fi
         case "$BOUNDVER_MERGE_BASE" in
           true|false) ;;
           *) echo "merge-base must be true or false" >&2; exit 2 ;;
@@ -272,6 +285,9 @@ runs:
             --lock "$BOUNDVER_LOCK"
             --format plan
           )
+          if [[ "$BOUNDVER_COMPUTED_TARGET" == true ]]; then
+            command+=(--computed-target)
+          fi
           if [[ "$BOUNDVER_MERGE_BASE" == true ]]; then
             command+=(--merge-base)
           fi
@@ -303,6 +319,7 @@ runs:
           --result "$result_file" \
           --github-output "$GITHUB_OUTPUT" \
           --operation "$BOUNDVER_OPERATION" \
+          --computed-target "$BOUNDVER_COMPUTED_TARGET" \
           --summary "$summary_file" \
           --annotation-commit "$annotation_commit"
         export_code=$?

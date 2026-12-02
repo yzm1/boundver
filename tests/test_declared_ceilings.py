@@ -136,6 +136,8 @@ DECLARED_CEILINGS = (
     ("boundver._migration_analysis", "MAX_SELECTOR_CHANGE_EXAMPLES", 5),
     ("boundver._migration_analysis", "MAX_SELECTOR_EXAMPLE_CHARS", 1_024),
     ("boundver._migration_analysis", "MAX_SELECTOR_MATCH_EVALUATIONS", 5_000_000),
+    ("boundver._predict", "MAX_PREDICTED_PATHS", 1_000),
+    ("boundver._predict", "MAX_PREDICTION_REASONS", 10_000),
     ("boundver._provider_diff", "MAX_PROVIDER_DIFF_DEPTH", 64),
     ("boundver._provider_diff", "MAX_PROVIDER_DIFF_INPUT_BYTES", 33_554_432),
     ("boundver._provider_diff", "MAX_PROVIDER_DIFF_PATH_BYTES", 16_384),

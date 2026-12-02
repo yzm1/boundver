@@ -70,7 +70,8 @@ def _argument_value(action: argparse.Action) -> str:
 
 
 def _argument_default(action: argparse.Action) -> str:
-    if action.required:
+    optional_positional = not action.option_strings and action.nargs in {"?", "*"}
+    if action.required and not optional_positional:
         return "required"
     value = action.default
     if value is None or value is argparse.SUPPRESS:

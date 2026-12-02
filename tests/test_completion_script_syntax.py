@@ -134,6 +134,7 @@ class FormatChoiceTests(unittest.TestCase):
             "generate": ("json", "text", "changes-json"),
             "diff": ("json", "text", "changes-json", "upgrade-json"),
             "verify": ("json", "text", "scoped-json"),
+            "predict": ("text", "json"),
         })
         self.assertEqual(
             _completions._OPTION_CHOICES["--format"], ("json", "text")

@@ -181,6 +181,14 @@ COMMAND_INVOCATIONS = {
         "--format",
         "plan",
     ),
+    "review-v2": lambda state: (
+        "review",
+        f"{state['base']}..{state['head']}",
+        "--computed-target",
+        "--format",
+        "json",
+    ),
+    "plan-v2": lambda state: ("predict", "svc/api.json", "--format", "json"),
     "migrate-lock": lambda state: (
         "migrate-lock",
         "--explain",

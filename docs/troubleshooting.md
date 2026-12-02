@@ -141,8 +141,9 @@ drift but does not attest that the generator itself is correct.
 
 ## Range review cannot find its base
 
-`boundver review` needs both immutable endpoint commits and their reconciled
-configs and locks. Fetch complete history before checkout: set
+`boundver review` needs both immutable endpoint commits and a reconciled base
+lock. Default review also requires a reconciled target lock. Fetch complete
+history before checkout with
 `fetch-depth: 0` on `actions/checkout`, or `GIT_DEPTH: 0` in GitLab CI. Then
 retry the same review command.
 
@@ -151,19 +152,17 @@ historical contract returns exit `2`.
 
 ## Range review rejects an unreconciled endpoint
 
-`review` is a comparison between reconciled checkpoints, not the approval step
-before a lock update. Both named endpoint commits must contain locks that match
-their immutable source trees. Reconcile the branch tip, commit the lock, verify
-`HEAD`, and retry.
+Default review compares checkpoints with locks that match their committed
+trees. Reconcile the branch tip, commit the lock, verify `HEAD`, and retry.
 
 A source-tree-drift error names the offending commit and performs a bounded
 first-parent search for a reconciled checkpoint. It fully verifies at most the
 eight nearest commits, including source-only reconciliations that did not edit
 the lock or config, and stops at the first safety guardrail. Endpoints declaring
 custom providers skip this search to avoid repeatedly executing repository code.
-If the repository updates its lock only periodically, compare those checkpoints
-explicitly instead. An unreconciled pull-request tip cannot produce a complete
-`boundver-plan/v1`; do not use a failed or partial review result to skip tests.
+For periodic lock updates, use [computed review](reference.md#computed-and-hypothetical-routing)
+with a reconciled base to route tests for an unreconciled target. Run the
+full relevant suite if reliable routing is unavailable.
 
 ## A facet is unavailable
 

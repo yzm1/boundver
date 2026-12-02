@@ -74,7 +74,7 @@ def _bash_completes_paths(script: str, option: str) -> bool:
 
 
 def _fish_completes_paths(script: str, option: str) -> bool:
-    match = re.search(r"-l\s+" + re.escape(option.lstrip("-")) + r"\b[^\n]*", script)
+    match = re.search(r"-l\s+" + re.escape(option.lstrip("-")) + r"(?=\s|$)[^\n]*", script)
     return bool(match and "-F" in match.group(0))
 
 
@@ -107,7 +107,7 @@ class CompletionTableParityTests(unittest.TestCase):
         for option in self.options:
             with self.subTest(option=option):
                 match = re.search(
-                    r"-l\s+" + re.escape(option.lstrip("-")) + r"\b[^\n]*", self.fish
+                    r"-l\s+" + re.escape(option.lstrip("-")) + r"(?=\s|$)[^\n]*", self.fish
                 )
                 self.assertIsNotNone(match, option)
                 self.assertIn("-r", match.group(0))

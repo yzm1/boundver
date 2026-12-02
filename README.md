@@ -160,8 +160,7 @@ throughout the project.
 
 ## Reconcile a branch, then review the range
 
-`review` compares reconciled checkpoints. Both endpoint commits must already
-contain locks that match their source trees.
+By default, `review` compares two committed checkpoints with reconciled locks.
 
 ```bash
 # Inspect the candidate before accepting its drift.
@@ -180,9 +179,9 @@ boundver review origin/main..HEAD --merge-base --transitive
 ```
 
 `review` is read-only and compares two immutable Git trees. `verify` remains
-the integrity gate for the current candidate. Repositories that update locks
-only periodically can review their reconciled checkpoints, but cannot use an
-unreconciled pull-request tip as a review endpoint. For generated boundaries,
+the integrity gate for the current candidate. For periodic lock updates, run
+`boundver review BASE..TARGET --computed-target --format plan` with a reconciled
+base and the immutable pull-request tip. For generated boundaries,
 declare a `derivations` receipt so verification fails when either its inputs or
 outputs move without fresh evidence; see
 [troubleshooting](https://yzm1.github.io/boundver/troubleshooting/).

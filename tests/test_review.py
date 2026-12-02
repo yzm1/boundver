@@ -1164,3 +1164,104 @@ def test_review_refuses_an_oversized_complete_result_instead_of_truncating(
 
     with pytest.raises(GuardrailError, match="No partial review result was emitted"):
         analyze_review_range(tmp_path, base, target, transitive=True)
+
+
+def test_computed_target_uses_immutable_content_without_updating_the_lock(tmp_path):
+    init_git_repo(tmp_path)
+    _write_components(tmp_path)
+    config = _config()
+    base, _ = _commit_endpoint(tmp_path, config, "reconciled base")
+    lock_path = tmp_path / "boundary.lock.json"
+    before = lock_path.read_bytes()
+    (tmp_path / "service" / "impl.txt").write_text("updated implementation\n", encoding="utf-8")
+    commit_all(tmp_path)
+    target = _git(tmp_path, "rev-parse", "HEAD")
+
+    with pytest.raises(LockfileError):
+        analyze_review_range(tmp_path, base, target)
+    result = analyze_review_range(tmp_path, base, target, computed_target=True)
+    assert result["schema"] == "boundver-review/v2"
+    assert result["evidence"]["class"] == "computed"
+    assert result["evidence"]["stored_lock"]["status"] == "differs-from-computed"
+    assert result["endpoints"]["target"]["lock"] is None
+    assert {row["name"] for row in result["components"]["changed"]} == {"service"}
+    assert lock_path.read_bytes() == before
+
+    summary = tmp_path / "summary.md"
+    cli = _run_cli(
+        tmp_path, "review", f"{base}..{target}", "--computed-target",
+        "--format", "plan", "--summary-file", str(summary),
+    )
+    assert cli.returncode == 0, cli.stderr
+    plan = json.loads(cli.stdout)
+    assert plan["schema"] == "boundver-plan/v2"
+    assert plan["evidence"] == result["evidence"]
+    assert plan["selection"]["test_components"] == ["service"]
+    assert "Computed target." in summary.read_text(encoding="utf-8")
+
+    refused = _run_cli(
+        tmp_path, "review", f"{base}..{target}", "--computed-target",
+        "--format", "plan", "--summary-file", str(lock_path),
+    )
+    assert refused.returncode == 2
+    assert not refused.stdout
+    assert lock_path.read_bytes() == before
+
+    jsonschema = pytest.importorskip("jsonschema")
+    for kind, output in (("review", result), ("plan", plan)):
+        path = ROOT / "spec" / f"cli-output.{kind}-v2.schema.json"
+        schema = json.loads(path.read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator.check_schema(schema)
+        jsonschema.Draft202012Validator(schema).validate(output)
+        previous = json.loads(
+            (ROOT / "spec" / f"cli-output.{kind}.schema.json").read_text(encoding="utf-8")
+        )
+        assert not jsonschema.Draft202012Validator(previous).is_valid(output)
+
+
+def test_computed_target_routes_periodic_lock_pr_across_long_history(tmp_path):
+    base, _ = _make_range(tmp_path)
+    lock_path = tmp_path / "boundary.lock.json"
+    lock_path.write_text(_git(tmp_path, "show", f"{base}:boundary.lock.json") + "\n", encoding="utf-8")
+    commit_all(tmp_path, "keep the previously deployed lock")
+    for index in range(90):
+        _git(tmp_path, "commit", "--allow-empty", "-m", f"intervening change {index}")
+
+    base_side = _git(tmp_path, "commit-tree", f"{base}^{{tree}}", "-p", base, "-m", "base advances")
+    before = lock_path.read_bytes()
+    index_before = (tmp_path / ".git" / "index").read_bytes()
+    arguments = (
+        "review", "--base", base_side, "--target", "HEAD", "--merge-base",
+        "--transitive", "--format", "plan",
+    )
+    strict = _run_cli(tmp_path, *arguments)
+    assert strict.returncode == 2
+    assert not strict.stdout
+    first = _run_cli(tmp_path, *arguments, "--computed-target")
+    assert first.returncode == 0, first.stderr
+    second = _run_cli(tmp_path, *arguments, "--computed-target")
+    assert second.returncode == 0, second.stderr
+    assert first.stdout == second.stdout
+    plan = json.loads(first.stdout)
+    assert plan["endpoints"]["base"]["commit"] == base
+    assert plan["endpoints"]["base"]["requested_commit"] == base_side
+    assert plan["selection"]["impacted_components"] == ["app", "legacy", "new", "service"]
+    assert plan["selection"]["test_slices"] == ["contract", "fanout"]
+    assert plan["evidence"]["stored_lock"]["status"] == "differs-from-computed"
+    assert lock_path.read_bytes() == before
+    assert (tmp_path / ".git" / "index").read_bytes() == index_before
+
+
+def test_computed_target_preserves_intentional_partial_slices(tmp_path):
+    init_git_repo(tmp_path, initial_branch="main")
+    _write_components(tmp_path)
+    config = _config()
+    config["slices"]["partial"] = {"mode": "boundary", "components": ["service"]}
+    (tmp_path / "boundary.config.json").write_text(json.dumps(config), encoding="utf-8")
+    _git(tmp_path, "add", "--all")
+    lock = generate_lockfile(config, tmp_path, source="index", strict=False)
+    (tmp_path / "boundary.lock.json").write_text(dump_lockfile(lock), encoding="utf-8")
+    commit_all(tmp_path, "commit an intentionally partial boundary slice")
+    result = analyze_review_range(tmp_path, "HEAD", "HEAD", computed_target=True)
+    assert result["complete"] is True
+    assert result["evidence"]["stored_lock"]["status"] == "matches-computed"

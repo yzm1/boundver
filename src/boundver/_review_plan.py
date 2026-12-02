@@ -6,7 +6,7 @@ import html
 from pathlib import PurePosixPath
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
-from ._review import MAX_REVIEW_RESULT_BYTES, REVIEW_SCHEMA
+from ._review import COMPUTED_REVIEW_SCHEMA, MAX_REVIEW_RESULT_BYTES, REVIEW_SCHEMA
 from ._utils import (
     ConfigError,
     GuardrailError,
@@ -16,6 +16,7 @@ from ._utils import (
 
 
 PLAN_SCHEMA = "boundver-plan/v1"
+EVIDENCE_PLAN_SCHEMA = "boundver-plan/v2"
 PLAN_CLAIM = "routing-evidence-only"
 MAX_PLAN_RESULT_BYTES = MAX_REVIEW_RESULT_BYTES
 MAX_PLAN_SUMMARY_BYTES = 64 * 1024
@@ -111,11 +112,12 @@ def _source_locations(structural: Mapping[str, object]) -> List[dict]:
     return [locations[key] for key in sorted(locations)]
 
 
-def build_review_plan(review: Mapping[str, object]) -> dict:
+def build_review_plan(review: Mapping[str, object], *, evidence_v2: bool = False) -> dict:
     """Project a complete review into a stable downstream-test routing contract."""
-    if review.get("schema") != REVIEW_SCHEMA or review.get("complete") is not True:
+    computed = review.get("schema") == COMPUTED_REVIEW_SCHEMA
+    if review.get("schema") not in {REVIEW_SCHEMA, COMPUTED_REVIEW_SCHEMA} or review.get("complete") is not True:
         raise ConfigError(
-            "A CI review plan requires one complete boundver-review/v1 result"
+            "A CI review plan requires one complete boundver-review/v1 or boundver-review/v2 result"
         )
     components = review.get("components", {})
     slices = review.get("slices", {})
@@ -176,7 +178,7 @@ def build_review_plan(review: Mapping[str, object]) -> dict:
     locations = _source_locations(structural)
 
     plan = {
-        "schema": PLAN_SCHEMA,
+        "schema": EVIDENCE_PLAN_SCHEMA if computed or evidence_v2 else PLAN_SCHEMA,
         "complete": True,
         "claim": PLAN_CLAIM,
         "request": review.get("request"),
@@ -210,6 +212,13 @@ def build_review_plan(review: Mapping[str, object]) -> dict:
             "structural_complete": structural.get("complete") is True,
         },
     }
+    if computed:
+        evidence = review.get("evidence")
+        if not isinstance(evidence, dict) or evidence.get("class") != "computed":
+            raise ConfigError("Computed review is missing its evidence class")
+        plan["evidence"] = evidence
+    elif evidence_v2:
+        plan["evidence"] = {"class": "reconciled"}
     try:
         _bounded_json_dumps(
             plan,
@@ -343,8 +352,9 @@ def render_review_plan_markdown(
     max_bytes: int = MAX_PLAN_SUMMARY_BYTES,
 ) -> str:
     """Render a bounded CI summary without weakening the complete plan artifact."""
-    if plan.get("schema") != PLAN_SCHEMA or plan.get("complete") is not True:
-        raise ConfigError("A CI summary requires one complete boundver-plan/v1 result")
+    schema = plan.get("schema")
+    if schema not in {PLAN_SCHEMA, EVIDENCE_PLAN_SCHEMA} or plan.get("complete") is not True:
+        raise ConfigError("A CI summary requires one complete boundver-plan/v1 or boundver-plan/v2 result")
     if max_rows < 0:
         raise ValueError("summary row limit must not be negative")
     if max_bytes < 2048:
@@ -361,12 +371,18 @@ def render_review_plan_markdown(
     field_truncated = base_bounded or target_bounded
     total_rows = sum(len(rows) for _title, _kind, rows in sections)
 
+    computed_note = (
+        ["**Computed target. The target lock has not been accepted by this review.**", ""]
+        if schema == EVIDENCE_PLAN_SCHEMA and plan.get("evidence", {}).get("class") == "computed"
+        else []
+    )
     lines = [
         "## Boundver range review plan",
         "",
         "**Routing evidence only; not a backward-compatibility verdict.**",
         "",
-        f"- Plan contract: `{PLAN_SCHEMA}` (complete)",
+        *computed_note,
+        f"- Plan contract: `{schema}` (complete)",
         f"- Effective base: {base_commit}",
         f"- Target: {target_commit}",
         f"- Merge-base policy: {'enabled' if request.get('merge_base') else 'disabled'}",
@@ -419,12 +435,12 @@ def render_review_plan_markdown(
             details += "; one or more displayed fields were bounded"
         lines.append(
             details
-            + ". The complete boundver-plan/v1 result remains in the result-file artifact."
+            + f". The complete {schema} result remains in the result-file artifact."
         )
     else:
         lines.append(
             f"Presentation complete: all {total_rows} routing rows shown. "
-            "The boundver-plan/v1 result is the machine-authoritative artifact."
+            f"The {schema} result is the machine-authoritative artifact."
         )
     rendered = "\n".join(lines) + "\n"
     if len(rendered.encode("utf-8")) > max_bytes:

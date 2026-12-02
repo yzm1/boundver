@@ -16,6 +16,7 @@ _COMMAND_DESCRIPTIONS: Dict[str, str] = {
     "generate": "Generate or update the lockfile",
     "verify": "Check selected facets against the lockfile",
     "review": "Compare facets and impact across a Git range",
+    "predict": "Predict routing for hypothetical paths",
     "diff": "Diff two lockfiles",
     "slice": "Show a slice fingerprint",
     "validate-config": "Validate configuration",
@@ -64,10 +65,11 @@ _COMMAND_OPTIONS: Dict[str, Tuple[str, ...]] = {
         "--update-baseline", "--format", "--allow-custom-providers",
     ),
     "review": (
-        "-h", "--help", "--base", "--target", "--merge-base", "--config",
+        "-h", "--help", "--base", "--target", "--plan-version", "--computed-target", "--merge-base", "--config",
         "--lock", "--facets", "--transitive", "--format", "--summary-file",
         "--allow-custom-providers",
     ),
+    "predict": ("-h", "--help", "--paths-file", "--config", "--transitive", "--format"),
     "diff": ("-h", "--help", "--format", "--limit", "--summary"),
     "slice": ("-h", "--help", "--lock", "--format"),
     "validate-config": (
@@ -117,6 +119,9 @@ _COMMAND_OPTIONS: Dict[str, Tuple[str, ...]] = {
 }
 
 _OPTION_DESCRIPTIONS: Dict[str, str] = {
+    "--computed-target": "Recompute immutable target routing evidence",
+    "--plan-version": "Select the routing plan schema version",
+    "--paths-file": "Read proposed paths from a file or stdin",
     "-h": "Show help",
     "--help": "Show help",
     "--version": "Show version",
@@ -195,6 +200,8 @@ _OPTION_ARGUMENTS: Dict[str, Tuple[str, str]] = {
     "--facets": ("facets", ""),
     "--provider": ("provider", ""),
     "--paths": ("paths", ""),
+    "--paths-file": ("file", "_files"),
+    "--plan-version": ("version", ""),
     "--boundary-path": ("path", "_files"),
     "--base-ref": ("Git ref", ""),
     "--exclude": ("path", "_files -/"),
@@ -207,6 +214,7 @@ _OPTION_ARGUMENTS: Dict[str, Tuple[str, str]] = {
 _OPTION_CHOICES: Dict[str, Tuple[str, ...]] = {
     "--source": SOURCE_MODES,
     "--format": ("json", "text"),
+    "--plan-version": ("1", "2"),
     "--shell": ("bash", "zsh", "fish"),
 }
 
@@ -215,24 +223,26 @@ _COMMAND_OPTION_CHOICES: Dict[Tuple[str, str], Tuple[str, ...]] = {
     ("diff", "--format"): ("json", "text", "changes-json", "upgrade-json"),
     ("verify", "--format"): ("json", "text", "scoped-json"),
     ("review", "--format"): ("json", "text", "plan"),
+    ("predict", "--format"): ("text", "json"),
 }
 
 _FILE_OPTIONS = (
     "--reference-config", "--reference-lock",
-    "--config", "--lock", "--out", "--baseline", "--write-baseline",
+    "--config", "--lock", "--out", "--baseline", "--write-baseline", "--paths-file",
     "--update-baseline", "--boundary-path", "--summary-file",
 )
 
-# zsh can describe positional arguments without custom parsing functions.
-_COMMAND_POSITIONALS: Dict[str, Tuple[Tuple[str, str], ...]] = {
-    "diff": (("old lock", "_files"), ("new lock", "_files")),
-    "review": (("BASE..TARGET", ""),),
-    "slice": (("slice", ""),),
-    "add": (("name", ""), ("path", "_files")),
-    "remove": (("name", ""),),
-    "record-derivation": (("derivation", ""),),
-    "explain": (("component", ""),),
-    "why": (("component", ""),),
+# The selector is a one-based argument index or "*" for repeatable paths.
+_COMMAND_POSITIONALS: Dict[str, Tuple[Tuple[str, str, str], ...]] = {
+    "diff": (("1", "old lock", "_files"), ("2", "new lock", "_files")),
+    "review": (("1", "BASE..TARGET", ""),),
+    "predict": (("*", "path", "_files"),),
+    "slice": (("1", "slice", ""),),
+    "add": (("1", "name", ""), ("2", "path", "_files")),
+    "remove": (("1", "name", ""),),
+    "record-derivation": (("1", "derivation", ""),),
+    "explain": (("1", "component", ""),),
+    "why": (("1", "component", ""),),
 }
 
 
@@ -322,13 +332,13 @@ def _render_bash() -> str:
     file_position_pattern = "|".join(
         "{0}:{1}".format(command, index)
         for command, positionals in _COMMAND_POSITIONALS.items()
-        for index, (_label, action) in enumerate(positionals, start=1)
+        for index, _label, action in positionals
         if action == "_files"
     )
     plain_position_pattern = "|".join(
         "{0}:{1}".format(command, index)
         for command, positionals in _COMMAND_POSITIONALS.items()
-        for index, (_label, action) in enumerate(positionals, start=1)
+        for index, _label, action in positionals
         if action != "_files"
     )
     cases = "\n".join(
@@ -492,9 +502,7 @@ def _render_zsh() -> str:
             _zsh_option(option, command)
             for option in _options_after_command(command)
         ]
-        for index, (label, action) in enumerate(
-            _COMMAND_POSITIONALS.get(command, ()), start=1
-        ):
+        for index, label, action in _COMMAND_POSITIONALS.get(command, ()):
             specs.append("'{0}:{1}:{2}'".format(index, label, action))
         arguments = (" " + "\\" + "\n              ").join(specs)
         command_cases.append(
