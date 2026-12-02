@@ -59,8 +59,9 @@ def _derived_outputs(path: str, derivations: dict, work: _PathGlobOperation) -> 
                         matches = _selects(current, selector, work)
                     if not matches:
                         continue
-                    for output in definition["outputs"]:
+                    for declaration in definition["outputs"]:
                         work.spend()
+                        output = _normalize_declared_path(declaration)
                         reasons.add((name, field, selector, output))
                         if output not in visited:
                             visited.add(output)

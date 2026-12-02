@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from tests.test_review import _make_range, _run_cli
 
 
@@ -30,7 +32,6 @@ def test_predict_routes_a_new_path_using_captured_declarations(tmp_path):
 
 
 def test_v2_schema_distinguishes_prediction_from_reconciled_plan(tmp_path):
-    import pytest
     from tests.test_review import ROOT
 
     jsonschema = pytest.importorskip("jsonschema")
@@ -109,7 +110,8 @@ def test_predict_does_not_suppress_gitignored_paths(tmp_path):
     assert json.loads(result.stdout)["selection"]["possible_components"] == ["layer"]
 
 
-def test_predict_propagates_chained_outputs_to_inherited_version_sources():
+@pytest.mark.parametrize("intermediate", ["intermediate/*.json", "intermediate/"])
+def test_predict_propagates_chained_outputs_to_inherited_version_sources(intermediate):
     from boundver._predict import predict_paths
 
     config = {
@@ -125,7 +127,7 @@ def test_predict_propagates_chained_outputs_to_inherited_version_sources():
         "derivations": {
             "model": {
                 "inputs": ["schemas/source.json"],
-                "outputs": ["intermediate/*.json"],
+                "outputs": [intermediate],
             },
             "version": {
                 "inputs": ["intermediate/model.json"],
