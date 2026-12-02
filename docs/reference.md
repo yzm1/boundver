@@ -406,7 +406,7 @@ trees reached by those IDs. A ref moving concurrently cannot create a hybrid
 result. Text and JSON output identify the requested refs, resolved commits,
 tree IDs, and exact `COMMIT:path` config and lock inputs for both endpoints.
 
-Both endpoints must contain a valid `boundary-lock/v4` /
+In default review, both endpoints must contain a valid `boundary-lock/v4` /
 `boundver-semantic-config/v3` pair whose `config_digest`, component set,
 consumer graph, slice membership, and project agree. This deliberately rejects
 an unreconciled partial update, legacy or incompatible contracts, malformed
@@ -432,11 +432,10 @@ Two repository disciplines follow from that rule:
 
 - An endpoint-reconciled pull-request workflow commits the updated lock on the
   branch, verifies `HEAD`, and can then use `review --format plan` for routing.
-- A periodic-lock workflow can compare its accepted checkpoints. It cannot use
-  an unreconciled pull-request tip as a target; `--merge-base` changes only the
-  base and does not relax target validation. Use `verify --changed-from` for
-  current-tree integrity and path reporting, and keep conservative test routing
-  until the target lock is reconciled.
+- A periodic-lock workflow can compare its accepted checkpoints with default
+  review or use [computed review](#computed-and-hypothetical-routing) to route
+  tests for an unreconciled pull-request tip. Run `verify` separately to enforce
+  the target lock contract.
 
 Historical recomputation does not import repository-declared Python by
 default. A config using custom providers therefore fails closed unless trusted

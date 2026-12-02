@@ -216,14 +216,15 @@ def build_parser(*, version: str, epilog: str) -> argparse.ArgumentParser:
 
     review = sub.add_parser(
         "review",
-        help="Compare reconciled facet identities across a Git range",
+        help="Compare facet identities across an immutable Git range",
         description=(
             "Compare two immutable Git endpoints and report historical facet, "
             "consumer, and slice impact.\n\n"
             "A complete review exits 0 whether or not identities changed. "
-            "Missing history, invalid endpoints, or unreconciled config/lock "
-            "state exit 2. Reconcile and commit both endpoint locks first; "
-            "use verify separately as the current-tree integrity gate."
+            "Missing history, invalid endpoints, or incomplete evidence exit 2. "
+            "Default review requires reconciled locks at both endpoints. "
+            "Use --computed-target for routing against a committed target tree "
+            "with a reconciled base. Run verify separately for lock integrity."
         ),
         epilog=(
             "Examples:\n"

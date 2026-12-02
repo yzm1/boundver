@@ -331,8 +331,8 @@ The `verify` commands inspect and then reconcile the source snapshot you are
 preparing. The final `review` command answers the branch-history question only
 after both committed endpoints have reconciled locks. It returns `0` for a
 complete analysis even when facets moved. A repository that updates its lock
-periodically can review those checkpoints, but not an unreconciled pull-request
-tip. See
+periodically can use [computed review](reference.md#computed-and-hypothetical-routing)
+for an unreconciled pull-request tip. See
 [historical range review](reference.md#historical-range-review) for endpoint,
 merge-base, and shallow-history rules.
 

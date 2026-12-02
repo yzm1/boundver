@@ -13,7 +13,7 @@ configuration examples, and exit-code semantics, use the
 | --- | --- |
 | [`boundver generate`](#generate) | Generate or update the lockfile |
 | [`boundver verify`](#verify) | Check lockfile matches current repo state |
-| [`boundver review`](#review) | Compare reconciled facet identities across a Git range |
+| [`boundver review`](#review) | Compare facet identities across an immutable Git range |
 | [`boundver predict`](#predict) | Predict routing for hypothetical repository paths |
 | [`boundver diff`](#diff) | Diff two lockfiles |
 | [`boundver slice`](#slice) | Show fingerprint for a specific slice |
@@ -151,7 +151,7 @@ usage: boundver review [-h] [--base BASE] [--target TARGET] [--plan-version {1,2
 
 Compare two immutable Git endpoints and report historical facet, consumer, and slice impact.
 
-A complete review exits 0 whether or not identities changed. Missing history, invalid endpoints, or unreconciled config/lock state exit 2. Reconcile and commit both endpoint locks first; use verify separately as the current-tree integrity gate.
+A complete review exits 0 whether or not identities changed. Missing history, invalid endpoints, or incomplete evidence exit 2. Default review requires reconciled locks at both endpoints. Use --computed-target for routing against a committed target tree with a reconciled base. Run verify separately for lock integrity.
 
 | Argument | Value | Default | Description |
 | --- | --- | --- | --- |
