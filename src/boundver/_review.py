@@ -907,6 +907,13 @@ def _compute_review_target(
         "class": "computed",
         "config_object": config_entry.oid,
         "stored_lock": stored,
+        "providers": {
+            name: {
+                "name": entry["boundary_provider"],
+                "version": entry["boundary_provider_version"],
+            }
+            for name, entry in lock["components"].items()
+        },
         "computed_state_sha256": hashlib.sha256(dump_lockfile(lock).encode("utf-8")).hexdigest(),
     }
     return config, lock, config_path, lock_path, evidence

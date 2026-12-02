@@ -63,3 +63,7 @@ The computed-target CLI form is
 Action and GitLab component expose a `computed-target` input for review
 operations. On GitHub, consume the routing outputs only when
 `selection-complete` is true and the reported schema is the expected version.
+
+The computed artifacts have offline-validatable
+[review](../../spec/cli-output.review-v2.schema.json) and
+[plan](../../spec/cli-output.plan-v2.schema.json) schemas.

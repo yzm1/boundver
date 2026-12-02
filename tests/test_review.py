@@ -1206,3 +1206,47 @@ def test_computed_target_uses_immutable_content_without_updating_the_lock(tmp_pa
     assert refused.returncode == 2
     assert not refused.stdout
     assert lock_path.read_bytes() == before
+
+    jsonschema = pytest.importorskip("jsonschema")
+    for kind, output in (("review", result), ("plan", plan)):
+        path = ROOT / "spec" / f"cli-output.{kind}-v2.schema.json"
+        schema = json.loads(path.read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator.check_schema(schema)
+        jsonschema.Draft202012Validator(schema).validate(output)
+        previous = json.loads(
+            (ROOT / "spec" / f"cli-output.{kind}.schema.json").read_text(encoding="utf-8")
+        )
+        assert not jsonschema.Draft202012Validator(previous).is_valid(output)
+
+
+def test_computed_target_routes_periodic_lock_pr_across_long_history(tmp_path):
+    base, _ = _make_range(tmp_path)
+    lock_path = tmp_path / "boundary.lock.json"
+    lock_path.write_text(_git(tmp_path, "show", f"{base}:boundary.lock.json") + "\n", encoding="utf-8")
+    commit_all(tmp_path, "keep the previously deployed lock")
+    for index in range(90):
+        _git(tmp_path, "commit", "--allow-empty", "-m", f"intervening change {index}")
+
+    base_side = _git(tmp_path, "commit-tree", f"{base}^{{tree}}", "-p", base, "-m", "base advances")
+    before = lock_path.read_bytes()
+    index_before = (tmp_path / ".git" / "index").read_bytes()
+    arguments = (
+        "review", "--base", base_side, "--target", "HEAD", "--merge-base",
+        "--transitive", "--format", "plan",
+    )
+    strict = _run_cli(tmp_path, *arguments)
+    assert strict.returncode == 2
+    assert not strict.stdout
+    first = _run_cli(tmp_path, *arguments, "--computed-target")
+    assert first.returncode == 0, first.stderr
+    second = _run_cli(tmp_path, *arguments, "--computed-target")
+    assert second.returncode == 0, second.stderr
+    assert first.stdout == second.stdout
+    plan = json.loads(first.stdout)
+    assert plan["endpoints"]["base"]["commit"] == base
+    assert plan["endpoints"]["base"]["requested_commit"] == base_side
+    assert plan["selection"]["impacted_components"] == ["app", "legacy", "new", "service"]
+    assert plan["selection"]["test_slices"] == ["contract", "fanout"]
+    assert plan["evidence"]["stored_lock"]["status"] == "differs-from-computed"
+    assert lock_path.read_bytes() == before
+    assert (tmp_path / ".git" / "index").read_bytes() == index_before
