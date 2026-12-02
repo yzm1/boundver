@@ -1164,3 +1164,25 @@ def test_review_refuses_an_oversized_complete_result_instead_of_truncating(
 
     with pytest.raises(GuardrailError, match="No partial review result was emitted"):
         analyze_review_range(tmp_path, base, target, transitive=True)
+
+
+def test_computed_target_uses_immutable_content_without_updating_the_lock(tmp_path):
+    init_git_repo(tmp_path)
+    _write_components(tmp_path)
+    config = _config()
+    base, _ = _commit_endpoint(tmp_path, config, "reconciled base")
+    lock_path = tmp_path / "boundary.lock.json"
+    before = lock_path.read_bytes()
+    (tmp_path / "service" / "impl.txt").write_text("updated implementation\n", encoding="utf-8")
+    commit_all(tmp_path)
+    target = _git(tmp_path, "rev-parse", "HEAD")
+
+    with pytest.raises(LockfileError):
+        analyze_review_range(tmp_path, base, target)
+    result = analyze_review_range(tmp_path, base, target, computed_target=True)
+    assert result["schema"] == "boundver-review/v2"
+    assert result["evidence"]["class"] == "computed"
+    assert result["evidence"]["stored_lock"]["status"] == "differs-from-computed"
+    assert result["endpoints"]["target"]["lock"] is None
+    assert {row["name"] for row in result["components"]["changed"]} == {"service"}
+    assert lock_path.read_bytes() == before

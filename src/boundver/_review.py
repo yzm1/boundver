@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -28,6 +29,8 @@ from ._lockfile import (
     _generation_errors,
     _lockfile_schema_issues,
     _lockfile_structure_issues,
+    dump_lockfile,
+    generate_lockfile,
     load_lockfile_file,
     semantic_config_digest,
     verify_lockfile,
@@ -47,6 +50,7 @@ from ._utils import (
 
 
 REVIEW_SCHEMA = "boundver-review/v1"
+COMPUTED_REVIEW_SCHEMA = "boundver-review/v2"
 MAX_REVIEW_WORK_STEPS = 250_000
 MAX_REVIEW_RESULT_ROWS = 100_000
 MAX_REVIEW_RESULT_BYTES = 64 * 1024 * 1024
@@ -863,6 +867,51 @@ def _endpoint_payload(
     return result
 
 
+def _compute_review_target(
+    repo_root: Path,
+    snapshot: GitSourceSnapshot,
+    *,
+    config_hint: str,
+    lock_hint: str,
+    allow_custom_providers: bool,
+) -> Tuple[dict, dict, Path, Path, dict]:
+    config_path = find_config_file(repo_root, config_hint, snapshot=snapshot)
+    lock_path = repo_root / lock_hint
+    config = load_config_file(config_path, repo_root=repo_root, snapshot=snapshot)
+    issues = validate_config(
+        config, repo_root, source="head", snapshot=snapshot,
+        allow_custom_providers=allow_custom_providers,
+    )
+    if issues:
+        raise ConfigError("Target endpoint config is invalid:\n" + "\n".join(issues))
+    lock = generate_lockfile(
+        config, repo_root, source="head", snapshot=snapshot,
+        allow_custom_providers=allow_custom_providers,
+    )
+    issues = _generation_errors(lock)
+    if issues:
+        raise LockfileError("Computed target has incomplete digests:\n" + "\n".join(issues))
+
+    config_entry = snapshot.entries[_endpoint_path(repo_root, config_path)]
+    stored_entry = snapshot.entries.get(_endpoint_path(repo_root, lock_path))
+    stored = {"status": "absent", "object": None}
+    if stored_entry is not None:
+        stored = {"status": "unusable", "object": stored_entry.oid}
+        try:
+            saved = load_lockfile_file(lock_path, repo_root=repo_root, snapshot=snapshot)
+        except (FileNotFoundError, LockfileError):
+            pass
+        else:
+            stored["status"] = "matches-computed" if saved == lock else "differs-from-computed"
+    evidence = {
+        "class": "computed",
+        "config_object": config_entry.oid,
+        "stored_lock": stored,
+        "computed_state_sha256": hashlib.sha256(dump_lockfile(lock).encode("utf-8")).hexdigest(),
+    }
+    return config, lock, config_path, lock_path, evidence
+
+
 def analyze_review_range(
     repo_root: Path,
     base_ref: str,
@@ -874,8 +923,9 @@ def analyze_review_range(
     config_hint: str = "boundary.config.json",
     lock_hint: str = "boundary.lock.json",
     allow_custom_providers: bool = False,
+    computed_target: bool = False,
 ) -> dict:
-    """Compare two reconciled immutable lock/config endpoint pairs."""
+    """Analyze an immutable range anchored to a reconciled base."""
     if explicit_facets is not None:
         if (
             not isinstance(explicit_facets, list)
@@ -934,16 +984,25 @@ def analyze_review_range(
         lock_hint=lock_hint,
         allow_custom_providers=allow_custom_providers,
     )
-    target_config, target_lock, target_config_path, target_lock_path = (
-        _load_review_endpoint(
-            repo_root,
-            target_snapshot,
-            label="target",
-            config_hint=config_hint,
-            lock_hint=lock_hint,
-            allow_custom_providers=allow_custom_providers,
+    target_evidence = None
+    if computed_target:
+        target_config, target_lock, target_config_path, target_lock_path, target_evidence = (
+            _compute_review_target(
+                repo_root, target_snapshot, config_hint=config_hint, lock_hint=lock_hint,
+                allow_custom_providers=allow_custom_providers,
+            )
         )
-    )
+    else:
+        target_config, target_lock, target_config_path, target_lock_path = (
+            _load_review_endpoint(
+                repo_root,
+                target_snapshot,
+                label="target",
+                config_hint=config_hint,
+                lock_hint=lock_hint,
+                allow_custom_providers=allow_custom_providers,
+            )
+        )
     require_compatible_lockfile_schemas(base_lock, target_lock)
     if base_lock.get("config_contract") != target_lock.get("config_contract"):
         raise LockfileError(
@@ -998,7 +1057,7 @@ def analyze_review_range(
     )
 
     result = {
-        "schema": REVIEW_SCHEMA,
+        "schema": COMPUTED_REVIEW_SCHEMA if computed_target else REVIEW_SCHEMA,
         "complete": True,
         "request": {
             "base": base_ref,
@@ -1061,6 +1120,9 @@ def analyze_review_range(
             "impacted_slices": len(slice_impacts),
         },
     }
+    if target_evidence is not None:
+        result["evidence"] = target_evidence
+        result["endpoints"]["target"]["lock"] = None
     try:
         _bounded_json_dumps(
             result,
