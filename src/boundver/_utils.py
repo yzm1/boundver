@@ -1935,6 +1935,7 @@ def _match_compiled_path_glob_with_spender(
     spend_step: Callable[[], None],
     *,
     allow_descendants: bool,
+    allow_ancestors: bool = False,
 ) -> bool:
     compiled_parts = compiled.parts
     pattern_count = len(compiled_parts)
@@ -1978,7 +1979,8 @@ def _match_compiled_path_glob_with_spender(
         if not states:
             return False
     states = epsilon_closure(states)
-    return pattern_count in states
+    # A surviving state means a proposed directory may contain a match.
+    return bool(states) if allow_ancestors else pattern_count in states
 
 
 def _match_compiled_path_glob(
@@ -1987,6 +1989,7 @@ def _match_compiled_path_glob(
     *,
     _step_consumer: Optional[Callable[[int], None]] = None,
     _allow_descendants: bool = False,
+    _allow_ancestors: bool = False,
 ) -> bool:
     """Match one candidate against an already-compiled path glob."""
     if not isinstance(compiled, _CompiledPathGlob):
@@ -1999,6 +2002,7 @@ def _match_compiled_path_glob(
         compiled,
         _glob_step_spender(_step_consumer),
         allow_descendants=_allow_descendants,
+        allow_ancestors=_allow_ancestors,
     )
 
 
@@ -2060,6 +2064,7 @@ class _PathGlobOperation:
         pattern: str,
         *,
         allow_descendants: bool = False,
+        allow_ancestors: bool = False,
     ) -> bool:
         compiled = self.prepare(pattern)
         return _match_compiled_path_glob(
@@ -2067,6 +2072,7 @@ class _PathGlobOperation:
             compiled,
             _step_consumer=self._spend,
             _allow_descendants=allow_descendants,
+            _allow_ancestors=allow_ancestors,
         )
 
 

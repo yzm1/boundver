@@ -18,7 +18,7 @@ def _selects(path: str, declaration: str, work: _PathGlobOperation) -> bool:
     work.spend()
     selector = _normalize_declared_path(declaration)
     if _is_glob(selector):
-        return work.matches(path, selector) or _under(_literal_prefix(selector), path)
+        return work.matches(path, selector, allow_descendants=True, allow_ancestors=True)
     return _under(path, selector) or _under(selector, path)
 
 

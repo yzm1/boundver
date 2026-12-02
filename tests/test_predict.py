@@ -144,3 +144,25 @@ def test_predict_propagates_chained_outputs_to_inherited_version_sources():
     }
     assert ("schemas/source.json", "client", "derivations.version.inputs") in indirect
     assert ("schemas/source.json", "docs", "derivations.version.inputs") in indirect
+
+
+
+def test_predict_matches_descendant_globs_for_proposed_directories():
+    from boundver._predict import predict_paths
+
+    config = {
+        "components": {"api": {"path": "services/api"}},
+        "derivations": {
+            "model": {
+                "inputs": ["schemas/*/incoming/**/source.json"],
+                "outputs": ["services/api/generated.json"],
+            },
+        },
+    }
+    report = predict_paths(
+        config, "boundary.config.json",
+        ["schemas/new/incoming", "schemas/new/unrelated", "docs/new"],
+        transitive=False,
+    )
+    assert report["selection"]["possible_components"] == ["api"]
+    assert {row["path"] for row in report["reasons"]} == {"schemas/new/incoming"}
