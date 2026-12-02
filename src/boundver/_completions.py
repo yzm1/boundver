@@ -214,6 +214,7 @@ _OPTION_ARGUMENTS: Dict[str, Tuple[str, str]] = {
 _OPTION_CHOICES: Dict[str, Tuple[str, ...]] = {
     "--source": SOURCE_MODES,
     "--format": ("json", "text"),
+    "--plan-version": ("1", "2"),
     "--shell": ("bash", "zsh", "fish"),
 }
 
@@ -222,7 +223,6 @@ _COMMAND_OPTION_CHOICES: Dict[Tuple[str, str], Tuple[str, ...]] = {
     ("diff", "--format"): ("json", "text", "changes-json", "upgrade-json"),
     ("verify", "--format"): ("json", "text", "scoped-json"),
     ("review", "--format"): ("json", "text", "plan"),
-    ("review", "--plan-version"): ("1", "2"),
     ("predict", "--format"): ("text", "json"),
 }
 
