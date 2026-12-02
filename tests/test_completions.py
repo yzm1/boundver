@@ -251,5 +251,22 @@ printf '<%s>\n' "${COMPREPLY[@]}"
         self.assertIn("<bound old.json>", result.stdout.splitlines())
 
 
+    def test_bash_predict_completes_subsequent_paths(self):
+        with tempfile.TemporaryDirectory() as td:
+            Path(td, "new path.json").write_text("{}\n", encoding="utf-8")
+            probe = _completions._BASH_COMPLETION + r'''
+COMP_WORDS=(boundver predict "old path.json" "new")
+COMP_CWORD=3
+_boundver_completions
+printf '<%s>\n' "${COMPREPLY[@]}"
+'''
+            result = subprocess.run(
+                [_BASH, "-s"], input=probe, cwd=td,
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("<new path.json>", result.stdout.splitlines())
+
+
 if __name__ == "__main__":
     unittest.main()

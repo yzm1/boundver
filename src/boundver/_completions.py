@@ -232,17 +232,17 @@ _FILE_OPTIONS = (
     "--update-baseline", "--boundary-path", "--summary-file",
 )
 
-# zsh can describe positional arguments without custom parsing functions.
-_COMMAND_POSITIONALS: Dict[str, Tuple[Tuple[str, str], ...]] = {
-    "diff": (("old lock", "_files"), ("new lock", "_files")),
-    "review": (("BASE..TARGET", ""),),
-    "predict": (("path", "_files"),),
-    "slice": (("slice", ""),),
-    "add": (("name", ""), ("path", "_files")),
-    "remove": (("name", ""),),
-    "record-derivation": (("derivation", ""),),
-    "explain": (("component", ""),),
-    "why": (("component", ""),),
+# The selector is a one-based argument index or "*" for repeatable paths.
+_COMMAND_POSITIONALS: Dict[str, Tuple[Tuple[str, str, str], ...]] = {
+    "diff": (("1", "old lock", "_files"), ("2", "new lock", "_files")),
+    "review": (("1", "BASE..TARGET", ""),),
+    "predict": (("*", "path", "_files"),),
+    "slice": (("1", "slice", ""),),
+    "add": (("1", "name", ""), ("2", "path", "_files")),
+    "remove": (("1", "name", ""),),
+    "record-derivation": (("1", "derivation", ""),),
+    "explain": (("1", "component", ""),),
+    "why": (("1", "component", ""),),
 }
 
 
@@ -332,13 +332,13 @@ def _render_bash() -> str:
     file_position_pattern = "|".join(
         "{0}:{1}".format(command, index)
         for command, positionals in _COMMAND_POSITIONALS.items()
-        for index, (_label, action) in enumerate(positionals, start=1)
+        for index, _label, action in positionals
         if action == "_files"
     )
     plain_position_pattern = "|".join(
         "{0}:{1}".format(command, index)
         for command, positionals in _COMMAND_POSITIONALS.items()
-        for index, (_label, action) in enumerate(positionals, start=1)
+        for index, _label, action in positionals
         if action != "_files"
     )
     cases = "\n".join(
@@ -502,9 +502,7 @@ def _render_zsh() -> str:
             _zsh_option(option, command)
             for option in _options_after_command(command)
         ]
-        for index, (label, action) in enumerate(
-            _COMMAND_POSITIONALS.get(command, ()), start=1
-        ):
+        for index, label, action in _COMMAND_POSITIONALS.get(command, ()):
             specs.append("'{0}:{1}:{2}'".format(index, label, action))
         arguments = (" " + "\\" + "\n              ").join(specs)
         command_cases.append(
