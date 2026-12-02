@@ -58,3 +58,52 @@ def test_v2_schema_distinguishes_prediction_from_reconciled_plan(tmp_path):
     reconciled = json.loads(review.stdout)
     validator.validate(reconciled)
     assert reconciled["evidence"] == {"class": "reconciled"}
+
+
+def test_prediction_keeps_overlapping_ownership_and_explicit_indirect_inputs():
+    from boundver._predict import predict_paths
+
+    config = {
+        "components": {
+            "parent": {
+                "path": "services",
+                "version_source": {"repo_file": "versions/shared.json", "field": "version"},
+                "vendored_copies": ["vendor/mirror"],
+            },
+            "nested": {
+                "path": "services/nested",
+                "version_source": {"component": "parent"},
+            },
+            "unrelated": {"path": "other"},
+        },
+        "derivations": {
+            "generate": {
+                "inputs": ["schemas/*.json"],
+                "outputs": ["services/*/generated.json"],
+                "evidence": "receipts/generate.json",
+            }
+        },
+    }
+    report = predict_paths(
+        config, "boundary.config.json",
+        ["vendor/mirror/file", "schemas/new.json", "versions/shared.json", "services/nested/new"],
+        transitive=False,
+    )
+    assert report["selection"]["possible_components"] == ["nested", "parent"]
+    reasons = {(row["path"], row["component"], row["field"]) for row in report["reasons"]}
+    assert ("vendor/mirror/file", "parent", "vendored_copies") in reasons
+    assert ("schemas/new.json", "nested", "derivations.generate.inputs") in reasons
+    assert ("versions/shared.json", "nested", "version_source") in reasons
+    assert ("services/nested/new", "parent", "path") in reasons
+    assert ("services/nested/new", "nested", "path") in reasons
+
+
+def test_predict_does_not_suppress_gitignored_paths(tmp_path):
+    from tests._repo_fixtures import commit_all
+
+    _make_range(tmp_path)
+    (tmp_path / ".gitignore").write_text("layer/proposed.txt\n", encoding="utf-8")
+    commit_all(tmp_path, "declare ignored working-tree paths")
+    result = _run_cli(tmp_path, "predict", "--format", "json", "layer/proposed.txt")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["selection"]["possible_components"] == ["layer"]

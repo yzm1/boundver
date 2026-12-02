@@ -20,6 +20,16 @@ def _selects(path: str, declaration: str, work: _PathGlobOperation) -> bool:
     return work.matches(path, selector) if _is_glob(selector) else _under(path, selector) or _under(selector, path)
 
 
+def _output_may_belong_to(output: str, root: str) -> bool:
+    prefix = []
+    for segment in _normalize_declared_path(output).split("/"):
+        if _is_glob(segment):
+            break
+        prefix.append(segment)
+    literal_prefix = "/".join(prefix)
+    return not literal_prefix or _under(literal_prefix, root) or _under(root, literal_prefix)
+
+
 def predict_paths(config: dict, config_path: str, paths: list[str], *, transitive: bool) -> dict:
     """Use declaration matches to predict routing, without reading proposed paths."""
     if not 1 <= len(paths) <= MAX_PREDICTED_PATHS:
@@ -30,7 +40,7 @@ def predict_paths(config: dict, config_path: str, paths: list[str], *, transitiv
             path = _normalize_declared_path(raw)
         except ValueError as exc:
             raise ConfigError(f"Invalid proposed path: {exc}") from exc
-        if path != raw or _is_glob(path):
+        if path != raw or ":" in path or _is_glob(path):
             raise ConfigError("Proposed paths must be literal canonical repository-relative paths")
         proposed.add(path)
 
@@ -65,10 +75,13 @@ def predict_paths(config: dict, config_path: str, paths: list[str], *, transitiv
             work.spend()
             root = _normalize_declared_path(component["path"])
             version = version_file_repo_path(root, component.get("version_source") or {})
-            if path == config_path:
+            if _under(config_path, path):
                 record(path, name, "config", config_path, FACETS)
             if version is not None and _under(version, path):
                 version_roots[name] = version
+            provider = component.get("boundary", {}).get("provider")
+            if isinstance(provider, str) and provider.startswith("custom."):
+                record(path, name, "boundary.custom-provider-uncertainty", provider, FACETS)
             for vendor in component.get("vendored_copies", []):
                 if _selects(path, vendor, work):
                     record(path, name, "vendored_copies", vendor, ("exact",))
@@ -87,7 +100,7 @@ def predict_paths(config: dict, config_path: str, paths: list[str], *, transitiv
                             record(path, name, f"{facet}.paths", selector, fields)
             for derivation, field, selector, output in sorted(derived):
                 work.spend()
-                if _under(output, root):
+                if _output_may_belong_to(output, root):
                     record(path, name, f"derivations.{derivation}.{field}", selector, FACETS)
 
         for name in sorted(components):
