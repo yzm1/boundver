@@ -523,6 +523,29 @@ Successful analysis exits `0` even when identities changed because `review` is
 a read-only query. Unreliable analysis exits `2`. Run ordinary `verify`
 separately as the current-candidate integrity gate.
 
+### Computed and hypothetical routing
+
+```bash
+boundver review --base origin/main --target HEAD --merge-base \
+  --computed-target --transitive --format plan
+boundver predict --transitive --format json services/api/new-handler.py
+```
+
+Computed review requires a reconciled base and recomputes the target from its
+committed tree. The plan records the stored target lock status, computed
+state digest, and provider identities. Configure the GitHub Action or GitLab
+component with `operation: review` and `computed-target: true` for the same mode.
+
+Prediction uses committed HEAD declarations and supports one UTF-8 path per
+line through `--paths-file FILE` or `--paths-file -`. Pass both names for a
+rename. Results include possible facets, direct declaration matches, consumers
+and slices. Use the planned verification to observe actual changes.
+
+Both operations emit `boundver-plan/v2` for routing. To opt a reconciled review
+into v2, use `--format plan --plan-version 2`. Check the plan's evidence class
+and completeness before using its selection. The default review plan remains v1.
+See the [v2 plan schema](https://github.com/yzm1/boundver/blob/main/spec/cli-output.plan-v2.schema.json).
+
 Direct endpoint comparison needs both endpoint commits and trees, not every
 intervening commit. Merge-base mode additionally needs a unique common
 ancestor. Output always states whether Git reports a shallow repository and

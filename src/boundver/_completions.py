@@ -16,6 +16,7 @@ _COMMAND_DESCRIPTIONS: Dict[str, str] = {
     "generate": "Generate or update the lockfile",
     "verify": "Check selected facets against the lockfile",
     "review": "Compare facets and impact across a Git range",
+    "predict": "Predict routing for hypothetical paths",
     "diff": "Diff two lockfiles",
     "slice": "Show a slice fingerprint",
     "validate-config": "Validate configuration",
@@ -64,10 +65,11 @@ _COMMAND_OPTIONS: Dict[str, Tuple[str, ...]] = {
         "--update-baseline", "--format", "--allow-custom-providers",
     ),
     "review": (
-        "-h", "--help", "--base", "--target", "--merge-base", "--config",
+        "-h", "--help", "--base", "--target", "--plan-version", "--computed-target", "--merge-base", "--config",
         "--lock", "--facets", "--transitive", "--format", "--summary-file",
         "--allow-custom-providers",
     ),
+    "predict": ("-h", "--help", "--paths-file", "--config", "--transitive", "--format"),
     "diff": ("-h", "--help", "--format", "--limit", "--summary"),
     "slice": ("-h", "--help", "--lock", "--format"),
     "validate-config": (
@@ -117,6 +119,9 @@ _COMMAND_OPTIONS: Dict[str, Tuple[str, ...]] = {
 }
 
 _OPTION_DESCRIPTIONS: Dict[str, str] = {
+    "--computed-target": "Recompute immutable target routing evidence",
+    "--plan-version": "Select the routing plan schema version",
+    "--paths-file": "Read proposed paths from a file or stdin",
     "-h": "Show help",
     "--help": "Show help",
     "--version": "Show version",
@@ -195,6 +200,8 @@ _OPTION_ARGUMENTS: Dict[str, Tuple[str, str]] = {
     "--facets": ("facets", ""),
     "--provider": ("provider", ""),
     "--paths": ("paths", ""),
+    "--paths-file": ("file", "_files"),
+    "--plan-version": ("version", ""),
     "--boundary-path": ("path", "_files"),
     "--base-ref": ("Git ref", ""),
     "--exclude": ("path", "_files -/"),
@@ -215,11 +222,13 @@ _COMMAND_OPTION_CHOICES: Dict[Tuple[str, str], Tuple[str, ...]] = {
     ("diff", "--format"): ("json", "text", "changes-json", "upgrade-json"),
     ("verify", "--format"): ("json", "text", "scoped-json"),
     ("review", "--format"): ("json", "text", "plan"),
+    ("review", "--plan-version"): ("1", "2"),
+    ("predict", "--format"): ("text", "json"),
 }
 
 _FILE_OPTIONS = (
     "--reference-config", "--reference-lock",
-    "--config", "--lock", "--out", "--baseline", "--write-baseline",
+    "--config", "--lock", "--out", "--baseline", "--write-baseline", "--paths-file",
     "--update-baseline", "--boundary-path", "--summary-file",
 )
 
@@ -227,6 +236,7 @@ _FILE_OPTIONS = (
 _COMMAND_POSITIONALS: Dict[str, Tuple[Tuple[str, str], ...]] = {
     "diff": (("old lock", "_files"), ("new lock", "_files")),
     "review": (("BASE..TARGET", ""),),
+    "predict": (("path", "_files"),),
     "slice": (("slice", ""),),
     "add": (("name", ""), ("path", "_files")),
     "remove": (("name", ""),),

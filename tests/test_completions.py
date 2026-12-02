@@ -91,7 +91,7 @@ class CompletionParserParityTests(unittest.TestCase):
                 if action.choices is not None:
                     for option in action.option_strings:
                         self.assertEqual(
-                            tuple(action.choices),
+                            tuple(map(str, action.choices)),
                             _completions._choices_for(command, option),
                         )
 
