@@ -76,16 +76,15 @@ no capabilities, `no-new-privileges`, a read-only root and repository mount,
 and no writable temporary filesystem. Do not opt into custom providers in that
 environment.
 
-## Temporary v0.18.0 container risk acceptance
+## Temporary v0.19.0 container risk acceptance
 
-The v0.17 container still contains Debian libraries
-with unpatched HIGH findings. The package/CVE allowlist in `.trivyignore.yaml`
-covers 53 Debian package/CVE pairs across 13 CVEs on amd64 and arm64.
-The repository owner separately accepted this scope on November 30, 2026 for
-v0.18.0, conditional on independent review and both final-image scans. It
-expires on **December 7, 2026 (UTC)**. The listed libraries remain affected.
-See [the owner decision and scan evidence](https://github.com/yzm1/boundver/issues/183#issuecomment-7273998452).
-The previous acceptance was specific to v0.17.1 and expires December 6, 2026.
+The Debian runtime libraries still have unpatched HIGH findings. The
+allowlist in `.trivyignore.yaml` covers 53 Debian package/CVE pairs across
+13 CVEs on amd64 and arm64. The repository owner approved this scope for
+v0.19.0 on December 2, 2026, conditional on independent review and both
+final-image scans. It expires on **December 9, 2026 (UTC)**. The listed
+libraries remain affected.
+See [the owner decision and scan evidence](https://github.com/yzm1/boundver/issues/212#issuecomment-7356095149).
 An independent, no-exceptions scan still rejects fixable HIGH/CRITICAL findings.
 New findings outside the explicit allowlist block publication.
 
@@ -152,7 +151,7 @@ No new findings are accepted by this reduction. Final exact-image checks on
 both amd64 and arm64 remain mandatory; the removed libraries are not being
 declared patched. Prefer patched, reviewed distribution inputs whenever available.
 
-The v0.18.0 acceptance covers those 47 pairs and six OpenSSL pairs for
+The v0.19.0 acceptance covers those 47 pairs and six OpenSSL pairs for
 CVE-2026-107494 and CVE-2026-124709. Debian trixie lists these findings
 as affected. The restricted built-in CLI does not serve QUIC and runs with
-networking disabled. This acceptance applies to v0.18.0 only.
+networking disabled. This acceptance applies to v0.19.0 only.

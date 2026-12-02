@@ -6,6 +6,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-02
+
+### Upgrade contract
+
+- Semantic config: `boundver-semantic-config/v3`
+- Lock schema: `boundary-lock/v4`
+- Fingerprint compatibility: `digest-neutral`
+- Lock regeneration: `not-required`
+
+### Immutable checkout validation
+
+- Validate HEAD and index selectors against captured Git entries. Working-tree
+  validation continues to check live filesystem containment.
+
+### Verification planning
+
+- Add `review --computed-target` for periodic lockfile workflows. The
+  reconciled base anchors the comparison and the committed target supplies
+  computed routing evidence.
+- Add `predict` for proposed paths, including generated inputs, version
+  inheritance and downstream consumers.
+- Publish v2 plan and computed-review schemas. Existing review output keeps
+  its v1 contract by default. Computed and hypothetical plans record their
+  evidence class, and computed review keeps lock integrity in a separate
+  verification step.
+- Support computed-target operation in the GitHub Action and GitLab component.
+
 ## [0.18.0] - 2026-11-27
 
 ### Upgrade contract
@@ -1619,7 +1646,8 @@ relative to `v0.9.1`; it does not attribute later corrections to that release.
   providers, version sources, discovery, generation, verification, diff/status,
   GitHub Action, Docker, pre-commit, PyPI, and standalone archive entry points.
 
-[Unreleased]: https://github.com/yzm1/boundver/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/yzm1/boundver/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/yzm1/boundver/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/yzm1/boundver/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/yzm1/boundver/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/yzm1/boundver/compare/v0.16.0...v0.17.0
