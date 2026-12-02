@@ -243,6 +243,11 @@ def build_parser(*, version: str, epilog: str) -> argparse.ArgumentParser:
     review.add_argument("--base", default=None, help="Explicit base Git ref")
     review.add_argument("--target", default=None, help="Explicit target Git ref")
     review.add_argument(
+        "--computed-target",
+        action="store_true",
+        help="Compute routing evidence from the immutable target (requires JSON or plan output)",
+    )
+    review.add_argument(
         "--merge-base",
         action="store_true",
         help="Compare the unique merge base of BASE and TARGET to TARGET",

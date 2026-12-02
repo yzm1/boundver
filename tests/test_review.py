@@ -1186,3 +1186,23 @@ def test_computed_target_uses_immutable_content_without_updating_the_lock(tmp_pa
     assert result["endpoints"]["target"]["lock"] is None
     assert {row["name"] for row in result["components"]["changed"]} == {"service"}
     assert lock_path.read_bytes() == before
+
+    summary = tmp_path / "summary.md"
+    cli = _run_cli(
+        tmp_path, "review", f"{base}..{target}", "--computed-target",
+        "--format", "plan", "--summary-file", str(summary),
+    )
+    assert cli.returncode == 0, cli.stderr
+    plan = json.loads(cli.stdout)
+    assert plan["schema"] == "boundver-plan/v2"
+    assert plan["evidence"] == result["evidence"]
+    assert plan["selection"]["test_components"] == ["service"]
+    assert "Computed target." in summary.read_text(encoding="utf-8")
+
+    refused = _run_cli(
+        tmp_path, "review", f"{base}..{target}", "--computed-target",
+        "--format", "plan", "--summary-file", str(lock_path),
+    )
+    assert refused.returncode == 2
+    assert not refused.stdout
+    assert lock_path.read_bytes() == before

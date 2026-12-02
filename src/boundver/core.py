@@ -681,6 +681,8 @@ def _ensure_review_summary_outside_inputs(
         prefix = f"{commit}:"
         for input_kind in ("config", "lock"):
             locator = endpoint.get(input_kind)
+            if input_kind == "lock" and endpoint_label == "target" and locator is None:
+                locator = endpoint.get("stored_lock")
             if not isinstance(locator, str) or not locator.startswith(prefix):
                 raise ConfigError(
                     f"Internal review result has an invalid {endpoint_label} "
@@ -1621,6 +1623,8 @@ def _cmd_diff(args) -> None:
 
 
 def _cmd_review(args, repo_root: Path) -> None:
+    if args.computed_target and args.format not in {"json", "plan"}:
+        raise ConfigError("--computed-target requires --format json or plan")
     if args.summary_file and args.format != "plan":
         raise ConfigError("--summary-file requires --format plan")
     base_ref, target_ref = parse_review_endpoints(
@@ -1639,6 +1643,7 @@ def _cmd_review(args, repo_root: Path) -> None:
         config_hint=args.config,
         lock_hint=args.lock,
         allow_custom_providers=args.allow_custom_providers,
+        **({"computed_target": True} if args.computed_target else {}),
     )
     if args.format == "plan":
         plan = build_review_plan(result)

@@ -1122,7 +1122,9 @@ def analyze_review_range(
     }
     if target_evidence is not None:
         result["evidence"] = target_evidence
-        result["endpoints"]["target"]["lock"] = None
+        target_endpoint = result["endpoints"]["target"]
+        target_endpoint["stored_lock"] = target_endpoint["lock"]
+        target_endpoint["lock"] = None
     try:
         _bounded_json_dumps(
             result,
