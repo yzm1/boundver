@@ -885,7 +885,7 @@ def _compute_review_target(
     if issues:
         raise ConfigError("Target endpoint config is invalid:\n" + "\n".join(issues))
     lock = generate_lockfile(
-        config, repo_root, source="head", snapshot=snapshot,
+        config, repo_root, source="head", snapshot=snapshot, strict=False,
         allow_custom_providers=allow_custom_providers,
     )
     issues = _generation_errors(lock)

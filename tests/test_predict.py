@@ -107,3 +107,40 @@ def test_predict_does_not_suppress_gitignored_paths(tmp_path):
     result = _run_cli(tmp_path, "predict", "--format", "json", "layer/proposed.txt")
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["selection"]["possible_components"] == ["layer"]
+
+
+def test_predict_propagates_chained_outputs_to_inherited_version_sources():
+    from boundver._predict import predict_paths
+
+    config = {
+        "components": {
+            "api": {
+                "path": "services/api",
+                "version_source": {"repo_file": "versions/api.json", "field": "version"},
+            },
+            "client": {"path": "clients/api", "version_source": {"component": "api"}},
+            "docs": {"path": "docs"},
+            "unrelated": {"path": "other"},
+        },
+        "derivations": {
+            "model": {
+                "inputs": ["schemas/source.json"],
+                "outputs": ["intermediate/*.json"],
+            },
+            "version": {
+                "inputs": ["intermediate/model.json"],
+                "outputs": ["versions/api.json", "docs/generated.md"],
+            },
+            "cycle": {
+                "inputs": ["docs/generated.md"],
+                "outputs": ["intermediate/model.json"],
+            },
+        },
+    }
+    report = predict_paths(config, "boundary.config.json", ["schemas/source.json"], transitive=False)
+    assert report["selection"]["possible_components"] == ["api", "client", "docs"]
+    indirect = {
+        (row["path"], row["component"], row["field"]) for row in report["reasons"]
+    }
+    assert ("schemas/source.json", "client", "derivations.version.inputs") in indirect
+    assert ("schemas/source.json", "docs", "derivations.version.inputs") in indirect

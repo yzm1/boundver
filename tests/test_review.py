@@ -1250,3 +1250,18 @@ def test_computed_target_routes_periodic_lock_pr_across_long_history(tmp_path):
     assert plan["evidence"]["stored_lock"]["status"] == "differs-from-computed"
     assert lock_path.read_bytes() == before
     assert (tmp_path / ".git" / "index").read_bytes() == index_before
+
+
+def test_computed_target_preserves_intentional_partial_slices(tmp_path):
+    init_git_repo(tmp_path, initial_branch="main")
+    _write_components(tmp_path)
+    config = _config()
+    config["slices"]["partial"] = {"mode": "boundary", "components": ["service"]}
+    (tmp_path / "boundary.config.json").write_text(json.dumps(config), encoding="utf-8")
+    _git(tmp_path, "add", "--all")
+    lock = generate_lockfile(config, tmp_path, source="index", strict=False)
+    (tmp_path / "boundary.lock.json").write_text(dump_lockfile(lock), encoding="utf-8")
+    commit_all(tmp_path, "commit an intentionally partial boundary slice")
+    result = analyze_review_range(tmp_path, "HEAD", "HEAD", computed_target=True)
+    assert result["complete"] is True
+    assert result["evidence"]["stored_lock"]["status"] == "matches-computed"
