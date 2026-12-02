@@ -49,3 +49,8 @@ def test_usage_normalization_folds_only_an_orphan_ellipsis() -> None:
         "usage: boundver [-h]",
         "                {one,two} ...",
     ]
+
+
+
+def test_repeatable_optional_positionals_document_their_default() -> None:
+    assert "| `paths` | `PATHS*` | — | Proposed repository-relative paths |" in generator.render()
