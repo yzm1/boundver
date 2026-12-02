@@ -208,6 +208,7 @@ CLI_INVOCATIONS: Dict[str, Tuple[str, ...]] = {
         "--source", "working-tree",
     ),
     "review": ("review", "HEAD~1..HEAD"),
+    "predict": ("predict", "svc/contract.txt"),
     "status": ("status", "--source", "working-tree"),
     "validate-config": ("validate-config",),
     "check-config": ("check-config",),
@@ -318,8 +319,8 @@ class WorkflowCommandForgeryTests(unittest.TestCase):
         )
         self.assertEqual(
             carrying,
-            ["compare-deployment", "coverage", "explain", "generate", "remove", "review", "slice", "status",
-             "verify", "why"],
+            ["compare-deployment", "coverage", "explain", "generate", "predict", "remove", "review",
+             "slice", "status", "verify", "why"],
         )
 
     def test_a_value_printed_as_a_whole_line_is_still_escaped(self):

@@ -1826,6 +1826,7 @@ NON_MEASURING_COMMANDS = {
     "discover",
     "init",
     "migrate-lock",
+    "predict",
     "record-derivation",
     "remove",
     "slice",
