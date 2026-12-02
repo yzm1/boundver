@@ -108,3 +108,28 @@ def test_slow_git_config_query_in_65_component_checkout(tmp_path, monkeypatch):
     assert preview.returncode == 0, preview.stdout + preview.stderr
     assert json.loads(preview.stdout) == json.loads(lock_before)
     assert lock_path.read_bytes() == lock_before
+
+
+@pytest.mark.parametrize("source", ["head", "index"])
+def test_captured_validation_does_not_resolve_live_component_paths(tmp_path, monkeypatch, source):
+    from boundver import _config
+
+    create_fixture(tmp_path, 65)
+    lock_path = tmp_path / "boundary.lock.json"
+    index_path = tmp_path / ".git" / "index"
+    lock_before = lock_path.read_bytes()
+    index_before = index_path.read_bytes()
+
+    def reject_live_containment(*args):
+        pytest.fail("Captured validation consulted working-tree path containment")
+
+    monkeypatch.setattr(_config, "_is_within", reject_live_containment)
+    for args in (
+        ("validate-config",),
+        ("verify", "--transitive"),
+        ("generate", "--dry-run"),
+    ):
+        result = run_cli_in_process(tmp_path, *args, "--source", source)
+        assert result.returncode == 0, result.stdout + result.stderr
+    assert lock_path.read_bytes() == lock_before
+    assert index_path.read_bytes() == index_before

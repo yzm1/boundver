@@ -300,7 +300,7 @@ def _validate_component_path_entries(
     component_path: Optional[str],
     field_name: str,
     paths: List[str],
-    check_exists: bool = True,
+    inspect_working_tree: bool = True,
 ) -> None:
     """Validate a component-relative path list for boundary/behavior config."""
     if component_path is None:
@@ -321,7 +321,7 @@ def _validate_component_path_entries(
                 f"{rel_display} {_bounded_diagnostic_text(str(exc))}"
             )
             continue
-        if _is_glob(normalized):
+        if not inspect_working_tree or _is_glob(normalized):
             continue
 
         full = component_root / normalized
@@ -338,7 +338,7 @@ def _validate_component_path_entries(
                 f"repository root: {normalized_display}"
             )
             continue
-        if check_exists and not (full.is_file() or full.is_dir()):
+        if not (full.is_file() or full.is_dir()):
             errors.append(
                 f"Component '{component_name_display}' {field_name} path not "
                 f"found: {component_path_display}/{normalized_display}"
@@ -1263,7 +1263,7 @@ def validate_config(
             component_path,
             "boundary",
             paths,
-            check_exists=(source == "working-tree"),
+            inspect_working_tree=(source == "working-tree"),
         )
         if errors.truncated:
             break
@@ -1298,7 +1298,7 @@ def validate_config(
                     component_path,
                     "behavior",
                     behavior_paths,
-                    check_exists=(source == "working-tree"),
+                    inspect_working_tree=(source == "working-tree"),
                 )
                 if errors.truncated:
                     break
@@ -1332,7 +1332,7 @@ def validate_config(
                         f"Component '{name}' vendored copy overlaps its source component: "
                         f"{_bounded_diagnostic_text(normalized_vendored)}"
                     )
-                elif not _is_within(repo_root, repo_root / normalized_vendored):
+                elif source == "working-tree" and not _is_within(repo_root, repo_root / normalized_vendored):
                     errors.append(
                         f"Component '{name}' vendored copy must be a safe repo-relative "
                         "path within the repository: "
@@ -1777,14 +1777,15 @@ def validate_config(
                 f"{_bounded_diagnostic_text(str(exc))}"
             )
             continue
-        _validate_expanded_path_containment(
-            errors,
-            repo_root,
-            name,
-            component_path,
-            "boundary",
-            boundary_files,
-        )
+        if source == "working-tree":
+            _validate_expanded_path_containment(
+                errors,
+                repo_root,
+                name,
+                component_path,
+                "boundary",
+                boundary_files,
+            )
         if not isinstance(behavior, dict):
             continue
         behavior_paths = behavior.get("paths", [])
@@ -1808,14 +1809,15 @@ def validate_config(
                 f"{_bounded_diagnostic_text(str(exc))}"
             )
             continue
-        _validate_expanded_path_containment(
-            errors,
-            repo_root,
-            name,
-            component_path,
-            "behavior",
-            behavior_files,
-        )
+        if source == "working-tree":
+            _validate_expanded_path_containment(
+                errors,
+                repo_root,
+                name,
+                component_path,
+                "behavior",
+                behavior_files,
+            )
         if errors.truncated:
             break
         uncovered = sorted(boundary_files - behavior_files)

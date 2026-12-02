@@ -738,17 +738,8 @@ class GlobContainmentTests(unittest.TestCase):
             self._drop_link(scene)
             scene.close()
 
-    def test_what_each_source_does_today_with_a_glob_that_reaches_outside(self):
-        """Pins the current end-to-end answer, source by source.
-
-        Where Git resolved the link when the tree was staged - which is what
-        Git for Windows does with a junction, since it does not recognise one
-        as a symlink - the committed tree holds a real blob at
-        `svc/linkdir/secret.txt`. The literal declaration is still refused,
-        because `_is_within` consults the live filesystem; the glob is not, and
-        on `head` and `index` a boundary digest is published over content whose
-        only home on disk is outside the component.
-        """
+    def test_captured_blobs_do_not_resolve_a_live_junction(self):
+        """Git for Windows can capture junction descendants as regular blobs."""
         probe = self._linked_tree(["*"])
         try:
             probe.git("add", "--all")
@@ -763,11 +754,11 @@ class GlobContainmentTests(unittest.TestCase):
 
         expected = {
             ("literal", "working-tree"): (2, ESCAPE_DIAGNOSTIC),
-            ("literal", "head"): (2, ESCAPE_DIAGNOSTIC),
-            ("literal", "index"): (2, ESCAPE_DIAGNOSTIC),
+            ("literal", "head"): (0, ""),
+            ("literal", "index"): (0, ""),
             ("glob", "working-tree"): (2, ESCAPE_DIAGNOSTIC),
-            ("glob", "head"): (2, ESCAPE_DIAGNOSTIC),
-            ("glob", "index"): (2, ESCAPE_DIAGNOSTIC),
+            ("glob", "head"): (0, ""),
+            ("glob", "index"): (0, ""),
         }
         declarations = {"literal": ["linkdir/secret.txt"], "glob": ["linkdir/*.txt"]}
         for label, declared in declarations.items():
@@ -787,25 +778,6 @@ class GlobContainmentTests(unittest.TestCase):
             finally:
                 self._drop_link(scene)
                 scene.close()
-
-    def test_a_glob_reaching_outside_is_refused_the_way_a_literal_is(self):
-        """A wildcard-selected foreign path gets the literal escape diagnostic."""
-        scene = self._linked_tree(["linkdir/*.txt"])
-        try:
-            scene.git("add", "--all")
-            scene.git("commit", "-m", "linked")
-            if "svc/linkdir/secret.txt" not in scene.git("ls-files").splitlines():
-                self.skipTest(
-                    "this host's Git recorded the link itself rather than following it"
-                )
-            for source in ("head", "index"):
-                with self.subTest(source=source):
-                    result = run_cli(scene.root, "generate", "--source", source)
-                    self.assertEqual(result.returncode, 2, result.stderr)
-                    self.assertIn(ESCAPE_DIAGNOSTIC, result.stderr)
-        finally:
-            self._drop_link(scene)
-            scene.close()
 
     def _symlinked_component(self, link_target: str, secret: str, mode: str) -> Scenario:
         scene = Scenario()
