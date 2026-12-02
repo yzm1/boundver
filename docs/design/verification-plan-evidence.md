@@ -65,5 +65,17 @@ operations. On GitHub, consume the routing outputs only when
 `selection-complete` is true and the reported schema is the expected version.
 
 The computed artifacts have offline-validatable
-[review](../../spec/cli-output.review-v2.schema.json) and
-[plan](../../spec/cli-output.plan-v2.schema.json) schemas.
+[review](https://github.com/yzm1/boundver/blob/main/spec/cli-output.review-v2.schema.json) and
+[plan](https://github.com/yzm1/boundver/blob/main/spec/cli-output.plan-v2.schema.json) schemas.
+
+Use `boundver predict --format json path/to/new-file` for hypothetical
+routing against the committed HEAD declarations. Give both old and new paths
+for a rename. Use `--paths-file -` to read one UTF-8 path per line from stdin.
+Git ignore rules describe checkout tracking. They do not suppress a proposed
+path that might be added explicitly.
+
+Use `boundver review BASE..TARGET --format plan --plan-version 2` to receive
+explicit reconciled evidence. Review without that option retains the v1
+contract. Consumers can use `selection.test_components` and
+`selection.test_slices` across v2 evidence classes after checking completeness
+and accepting the evidence class.

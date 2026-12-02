@@ -112,7 +112,7 @@ def _source_locations(structural: Mapping[str, object]) -> List[dict]:
     return [locations[key] for key in sorted(locations)]
 
 
-def build_review_plan(review: Mapping[str, object]) -> dict:
+def build_review_plan(review: Mapping[str, object], *, evidence_v2: bool = False) -> dict:
     """Project a complete review into a stable downstream-test routing contract."""
     computed = review.get("schema") == COMPUTED_REVIEW_SCHEMA
     if review.get("schema") not in {REVIEW_SCHEMA, COMPUTED_REVIEW_SCHEMA} or review.get("complete") is not True:
@@ -178,7 +178,7 @@ def build_review_plan(review: Mapping[str, object]) -> dict:
     locations = _source_locations(structural)
 
     plan = {
-        "schema": EVIDENCE_PLAN_SCHEMA if computed else PLAN_SCHEMA,
+        "schema": EVIDENCE_PLAN_SCHEMA if computed or evidence_v2 else PLAN_SCHEMA,
         "complete": True,
         "claim": PLAN_CLAIM,
         "request": review.get("request"),
@@ -217,6 +217,8 @@ def build_review_plan(review: Mapping[str, object]) -> dict:
         if not isinstance(evidence, dict) or evidence.get("class") != "computed":
             raise ConfigError("Computed review is missing its evidence class")
         plan["evidence"] = evidence
+    elif evidence_v2:
+        plan["evidence"] = {"class": "reconciled"}
     try:
         _bounded_json_dumps(
             plan,
@@ -371,7 +373,7 @@ def render_review_plan_markdown(
 
     computed_note = (
         ["**Computed target. The target lock has not been accepted by this review.**", ""]
-        if schema == EVIDENCE_PLAN_SCHEMA
+        if schema == EVIDENCE_PLAN_SCHEMA and plan.get("evidence", {}).get("class") == "computed"
         else []
     )
     lines = [

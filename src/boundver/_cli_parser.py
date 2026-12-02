@@ -242,6 +242,7 @@ def build_parser(*, version: str, epilog: str) -> argparse.ArgumentParser:
     )
     review.add_argument("--base", default=None, help="Explicit base Git ref")
     review.add_argument("--target", default=None, help="Explicit target Git ref")
+    review.add_argument("--plan-version", type=int, choices=[1, 2], help="Opt into a versioned routing plan")
     review.add_argument(
         "--computed-target",
         action="store_true",
@@ -297,6 +298,13 @@ def build_parser(*, version: str, epilog: str) -> argparse.ArgumentParser:
     )
 
     # diff
+    predict = sub.add_parser("predict", help="Predict routing for hypothetical repository paths")
+    predict.add_argument("paths", nargs="*", help="Proposed repository-relative paths")
+    predict.add_argument("--paths-file", help="Read one UTF-8 path per line, or - for stdin")
+    predict.add_argument("--config", default="boundary.config.json")
+    predict.add_argument("--transitive", action="store_true")
+    predict.add_argument("--format", choices=["text", "json"], default="text")
+
     dif = sub.add_parser("diff", help="Diff two lockfiles")
     dif.add_argument("old", help="Old lockfile")
     dif.add_argument("new", help="New lockfile")

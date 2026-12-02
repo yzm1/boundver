@@ -1622,7 +1622,69 @@ def _cmd_diff(args) -> None:
         print_diff(result)
 
 
+def _cmd_predict(args, repo_root: Path) -> None:
+    from ._predict import predict_paths
+
+    paths = args.paths
+    if args.paths_file is not None:
+        if paths:
+            raise ConfigError("Use positional paths or --paths-file")
+        limit = 256 * 1024
+        try:
+            if args.paths_file == "-":
+                data = sys.stdin.buffer.read(limit + 1)
+            else:
+                with Path(args.paths_file).open("rb") as stream:
+                    data = stream.read(limit + 1)
+            if len(data) > limit:
+                raise ConfigError("Proposed path input exceeds 256 KiB")
+            paths = data.decode("utf-8").splitlines()
+        except (OSError, UnicodeError) as exc:
+            raise ConfigError(f"Could not read proposed paths: {exc}") from exc
+
+    snapshot = _capture_operation_snapshot(repo_root, "head")
+    if snapshot is None:
+        raise ConfigError("Hypothetical impact requires a committed HEAD snapshot")
+    config_path = find_config_file(repo_root, args.config, snapshot=snapshot)
+    config = load_config_file(config_path, repo_root=repo_root, snapshot=snapshot)
+    errors = validate_config(
+        config, repo_root, source="head", snapshot=snapshot,
+        validate_provider_runtime=False,
+    )
+    if errors:
+        raise ConfigError("Prediction config is invalid:\n" + "\n".join(errors))
+    relative = config_path.relative_to(repo_root).as_posix()
+    projection = predict_paths(config, relative, paths, transitive=args.transitive)
+    result = {
+        "schema": "boundver-plan/v2",
+        "complete": True,
+        "claim": "routing-evidence-only",
+        "evidence": {
+            "class": "hypothetical",
+            "commit": snapshot.head_oid,
+            "tree": snapshot.tree_oid,
+            "config_path": relative,
+            "config_object": snapshot.entries[relative].oid,
+        },
+        "policy": {"impact": "transitive" if args.transitive else "direct"},
+        **projection,
+    }
+    if args.format == "json":
+        _print_json(result, max_bytes=MAX_PLAN_RESULT_BYTES)
+    else:
+        selection = result["selection"]
+        print("Hypothetical impact. File matches predict possible routing.")
+        for key in ("possible_components", "test_components", "test_slices"):
+            values = selection[key]
+            preview = ", ".join(_bounded_diagnostic_text(value) for value in values[:20])
+            print(f"{key.replace('_', ' ')} ({len(values)}): {preview or 'none'}")
+
+
 def _cmd_review(args, repo_root: Path) -> None:
+    if args.plan_version is not None and args.format != "plan":
+        raise ConfigError("--plan-version requires --format plan")
+    if args.computed_target and args.plan_version == 1:
+        raise ConfigError("--computed-target requires plan version 2")
     if args.computed_target and args.format not in {"json", "plan"}:
         raise ConfigError("--computed-target requires --format json or plan")
     if args.summary_file and args.format != "plan":
@@ -1646,7 +1708,7 @@ def _cmd_review(args, repo_root: Path) -> None:
         **({"computed_target": True} if args.computed_target else {}),
     )
     if args.format == "plan":
-        plan = build_review_plan(result)
+        plan = build_review_plan(result, evidence_v2=True) if args.plan_version == 2 else build_review_plan(result)
         # Preflight the exact representation `_print_json` will emit before
         # creating any requested side artifact. A refused plan must leave
         # neither partial stdout nor a summary file behind.
@@ -3805,6 +3867,7 @@ def main():
         "generate": _cmd_generate,
         "verify": _cmd_verify,
         "review": _cmd_review,
+        "predict": _cmd_predict,
         "slice": _cmd_slice,
         "validate-config": _cmd_validate_config,
         "check-config": _cmd_validate_config,
