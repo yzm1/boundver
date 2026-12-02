@@ -35,6 +35,7 @@ PLAN_ARRAY_OUTPUTS = (
     "test-slices",
 )
 PLAN_SCHEMA = "boundver-plan/v1"
+COMPUTED_PLAN_SCHEMA = "boundver-plan/v2"
 MAX_SOURCE_ANNOTATIONS = 10
 SOURCE_COMPLETE = "complete"
 SOURCE_OVERSIZED = "oversized"
@@ -451,11 +452,26 @@ def _emit_source_annotations(
     return False
 
 
+def _valid_review_plan(payload: dict, computed_target: bool) -> bool:
+    expected = COMPUTED_PLAN_SCHEMA if computed_target else PLAN_SCHEMA
+    if (
+        payload.get("schema") != expected
+        or payload.get("complete") is not True
+        or not isinstance(payload.get("selection"), dict)
+    ):
+        return False
+    evidence = payload.get("evidence")
+    if computed_target:
+        return isinstance(evidence, dict) and evidence.get("class") == "computed"
+    return "evidence" not in payload
+
+
 def export_outputs(
     result_path: Path,
     github_output: Path,
     *,
     operation: str = "verify",
+    computed_target: bool = False,
     summary_path: Optional[Path] = None,
     annotation_commit: Optional[str] = None,
     max_value_utf16_bytes: int = MAX_VALUE_UTF16_BYTES,
@@ -470,11 +486,7 @@ def export_outputs(
 
     payload, source_status = _load_payload(result_path, max_result_bytes)
     if operation == "review" and source_status == SOURCE_COMPLETE:
-        if (
-            payload.get("schema") != PLAN_SCHEMA
-            or payload.get("complete") is not True
-            or not isinstance(payload.get("selection"), dict)
-        ):
+        if not _valid_review_plan(payload, computed_target):
             payload = {}
             source_status = "invalid-plan"
     source_incomplete = source_status != SOURCE_COMPLETE
@@ -553,8 +565,8 @@ def export_outputs(
         **plan_values,
         "truncated-outputs": json.dumps(truncated, separators=(",", ":")),
         "result-schema": (
-            PLAN_SCHEMA
-            if not source_incomplete and payload.get("schema") == PLAN_SCHEMA
+            payload["schema"]
+            if operation == "review" and not source_incomplete
             else ""
         ),
         "transport-complete": "false" if source_incomplete else "true",
@@ -611,6 +623,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--result", required=True, type=Path)
     parser.add_argument("--github-output", required=True, type=Path)
     parser.add_argument("--operation", choices=["verify", "review"], default="verify")
+    parser.add_argument("--computed-target", choices=["true", "false"], default="false")
     parser.add_argument("--summary", type=Path)
     parser.add_argument("--annotation-commit")
     return parser
@@ -618,10 +631,12 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
+    computed_target = arguments.computed_target == "true"
     export_outputs(
         arguments.result,
         arguments.github_output,
         operation=arguments.operation,
+        computed_target=computed_target,
         summary_path=arguments.summary,
         annotation_commit=arguments.annotation_commit,
     )
@@ -629,8 +644,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         payload, status = _load_payload(arguments.result, MAX_RESULT_BYTES)
         if (
             status != SOURCE_COMPLETE
-            or payload.get("schema") != PLAN_SCHEMA
-            or payload.get("complete") is not True
+            or not _valid_review_plan(payload, computed_target)
         ):
             return 2
     return 0

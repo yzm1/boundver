@@ -57,3 +57,9 @@ Use an immutable periodic-lock fixture with an unreconciled target at least
 expected selected and excluded tests, output determinism, scope changes
 between endpoints, incomplete evidence, and compatibility of existing v1
 consumers. Keep analysis offline and read-only.
+
+The computed-target CLI form is
+`boundver review BASE..TARGET --computed-target --format plan`. The GitHub
+Action and GitLab component expose a `computed-target` input for review
+operations. On GitHub, consume the routing outputs only when
+`selection-complete` is true and the reported schema is the expected version.

@@ -389,3 +389,40 @@ def test_gitlab_component_refuses_preexisting_artifact_paths(
     assert "refusing unsafe or pre-existing boundver output" in completed.stderr
     assert result.read_text(encoding="utf-8") == "do not overwrite\n"
     assert 'getattr(os, "O_NOFOLLOW", 0)' in _gitlab_script()
+
+
+@pytest.mark.parametrize("integration", ("action", "gitlab"))
+def test_computed_target_routing_accepts_an_immutable_tip_without_a_lock(tmp_path, integration):
+    from tests._repo_fixtures import commit_all
+
+    base, _ = _make_range(tmp_path)
+    (tmp_path / "boundary.lock.json").unlink()
+    commit_all(tmp_path, "remove target lock")
+    environment = _review_environment(tmp_path, base, "HEAD", transitive=True)
+    environment["BOUNDVER_COMPUTED_TARGET"] = "true"
+    output = tmp_path / "github-output"
+    if integration == "action":
+        environment.update(
+            BOUNDVER_ACTION_PATH=str(ROOT),
+            RUNNER_TEMP=str(tmp_path),
+            GITHUB_OUTPUT=str(output),
+            GITHUB_STEP_SUMMARY=str(tmp_path / "github-summary.md"),
+        )
+    script = _action_script() if integration == "action" else _gitlab_script()
+    completed = subprocess.run(
+        [_bash(), "-c", script], cwd=tmp_path, env=environment,
+        capture_output=True, text=True, check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    result = tmp_path / "boundver-result.json"
+    if integration == "action":
+        values = _parse_github_output(output)
+        assert values["result-schema"] == "boundver-plan/v2"
+        assert values["selection-complete"] == "true"
+        result = Path(values["result-file"])
+    plan = json.loads(result.read_text(encoding="utf-8"))
+    assert plan["schema"] == "boundver-plan/v2"
+    assert plan["evidence"]["class"] == "computed"
+    assert plan["evidence"]["stored_lock"]["status"] == "absent"
+    assert plan["selection"]["impacted_components"] == ["app", "legacy", "new", "service"]
+    assert not (tmp_path / "boundary.lock.json").exists()
