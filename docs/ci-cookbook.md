@@ -167,10 +167,14 @@ keep an ordinary `verify` job as the current-tree integrity gate.
 
 The example below assumes the base commit and pull-request tip both contain
 locks reconciled to those exact trees. Require the branch to update and commit
-its lock before this job runs. If locks are updated only periodically, an
-unreconciled pull-request tip is not a valid target; `--merge-base` does not
-change that. Keep conservative test routing and use `verify --changed-from` for
-current-tree integrity and path reporting until a complete plan is available.
+its lock before running this example.
+
+For a periodic-lock workflow, use `boundver review BASE..TARGET --computed-target
+--format plan` or enable `computed-target: true` on a version of the Action or
+GitLab component that supports this input. Use a reconciled base lock as the
+anchor and pass the immutable pull-request tip as the target. Keep the
+integrity check in its own job and run the full relevant suite if the plan
+cannot be produced or exported completely.
 
 ```yaml
 jobs:

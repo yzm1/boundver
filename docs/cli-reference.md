@@ -14,6 +14,7 @@ configuration examples, and exit-code semantics, use the
 | [`boundver generate`](#generate) | Generate or update the lockfile |
 | [`boundver verify`](#verify) | Check lockfile matches current repo state |
 | [`boundver review`](#review) | Compare reconciled facet identities across a Git range |
+| [`boundver predict`](#predict) | Predict routing for hypothetical repository paths |
 | [`boundver diff`](#diff) | Diff two lockfiles |
 | [`boundver slice`](#slice) | Show fingerprint for a specific slice |
 | [`boundver validate-config`](#validate-config) | Validate config for strict boundary rules |
@@ -35,7 +36,7 @@ configuration examples, and exit-code semantics, use the
 
 ```text
 usage: boundver [-h] [--version] [--quiet | --verbose]
-                {generate,verify,review,diff,slice,validate-config,check-config,init,add,remove,status,compare-deployment,coverage,record-derivation,explain,why,discover,migrate-lock,completions} ...
+                {generate,verify,review,predict,diff,slice,validate-config,check-config,init,add,remove,status,compare-deployment,coverage,record-derivation,explain,why,discover,migrate-lock,completions} ...
 ```
 
 Detect declared component, behavior, boundary, and compatibility drift
@@ -141,8 +142,9 @@ Examples:
 ## `boundver review`
 
 ```text
-usage: boundver review [-h] [--base BASE] [--target TARGET] [--merge-base] [--config CONFIG]
-                       [--lock LOCK] [--facets FACETS] [--transitive] [--format {json,text,plan}]
+usage: boundver review [-h] [--base BASE] [--target TARGET] [--plan-version {1,2}]
+                       [--computed-target] [--merge-base] [--config CONFIG] [--lock LOCK]
+                       [--facets FACETS] [--transitive] [--format {json,text,plan}]
                        [--summary-file PATH] [--allow-custom-providers]
                        [BASE..TARGET]
 ```
@@ -157,6 +159,8 @@ A complete review exits 0 whether or not identities changed. Missing history, in
 | `BASE..TARGET` | `BASE..TARGET?` | — | Explicit Git endpoint range |
 | `--base` | `BASE` | — | Explicit base Git ref |
 | `--target` | `TARGET` | — | Explicit target Git ref |
+| `--plan-version` | `{1,2}` | — | Opt into a versioned routing plan |
+| `--computed-target` | — | `false` | Compute routing evidence from the immutable target (requires JSON or plan output) |
 | `--merge-base` | — | `false` | Compare the unique merge base of BASE and TARGET to TARGET |
 | `--config` | `CONFIG` | `boundary.config.json` | Config path at both endpoints |
 | `--lock` | `LOCK` | `boundary.lock.json` | Lock path at both endpoints |
@@ -173,6 +177,25 @@ Examples:
   boundver review main..feature --transitive --format json
   boundver review main..feature --format plan --summary-file plan.md
 ```
+
+<a id="predict"></a>
+
+## `boundver predict`
+
+```text
+usage: boundver predict [-h] [--paths-file PATHS_FILE] [--config CONFIG] [--transitive]
+                        [--format {text,json}]
+                        [paths ...]
+```
+
+| Argument | Value | Default | Description |
+| --- | --- | --- | --- |
+| `-h`, `--help` | — | — | show this help message and exit |
+| `paths` | `PATHS*` | — | Proposed repository-relative paths |
+| `--paths-file` | `PATHS_FILE` | — | Read one UTF-8 path per line, or - for stdin |
+| `--config` | `CONFIG` | `boundary.config.json` | — |
+| `--transitive` | — | `false` | — |
+| `--format` | `{text,json}` | `text` | — |
 
 <a id="diff"></a>
 

@@ -45,8 +45,9 @@ and fail closed for unsupported or incomplete results.
 
 Treat input as data. Normalize and bound repository-relative paths before
 matching them against the captured declarations, including roots, facet
-selectors, version inputs and derivations. Route possible impact through
-declared consumer and slice relationships. Report which declaration matched
+selectors, version inputs and derivations. Follow generated outputs through
+chained derivations and inherited version inputs within the same work budget.
+Route possible impact through declared consumer and slice relationships. Report which declaration matched
 and preserve per-root reasons. A path match predicts scope without proving
 that a fingerprint will change.
 
