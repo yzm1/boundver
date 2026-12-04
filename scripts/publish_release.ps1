@@ -32,6 +32,26 @@ function Test-RepositoryLocalPath {
         $path.StartsWith("$root$separator", $comparison)
 }
 
+# Resolve-Path normalizes Windows spelling without proving that junctions or
+# file links stay outside the checkout. Refuse ambiguous executable paths.
+function Assert-PlainWindowsPath {
+    param([Parameter(Mandatory = $true)][string] $Path)
+
+    if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
+        return
+    }
+    while ($Path) {
+        $item = Get-Item -LiteralPath $Path -Force
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "The release launcher requires a path without Windows reparse points: $Path"
+        }
+        $Path = [IO.Path]::GetDirectoryName($Path)
+    }
+}
+
+Assert-PlainWindowsPath -Path $repoRoot
+Assert-PlainWindowsPath -Path $pythonScript
+
 function Resolve-TrustedPython {
     foreach ($name in @("py", "python3", "python")) {
         $command = Get-Command -Name $name -CommandType Application -ErrorAction SilentlyContinue |
@@ -44,6 +64,7 @@ function Resolve-TrustedPython {
         if (Test-RepositoryLocalPath -Candidate $rawPath -Repository $repoRoot) {
             throw "Refusing a Python launcher inside the repository: $rawPath"
         }
+        Assert-PlainWindowsPath -Path $rawPath
         $resolvedPath = (Resolve-Path -LiteralPath $rawPath).Path
         if (Test-RepositoryLocalPath -Candidate $resolvedPath -Repository $repoRoot) {
             throw "Refusing a Python launcher that resolves inside the repository: $resolvedPath"
@@ -74,7 +95,11 @@ $needsReviewToken = $releaseArguments.Count -gt 0 -and
     $releaseArguments[0] -in @("check", "start")
 
 try {
-    if ($needsReviewToken -and -not $helpOnly -and [string]::IsNullOrEmpty($previousToken)) {
+    if ((-not $needsReviewToken -or $helpOnly) -and $null -ne $previousToken) {
+        [Environment]::SetEnvironmentVariable($tokenName, $null, "Process")
+        $injectedToken = $true
+    }
+    elseif ($needsReviewToken -and -not $helpOnly -and [string]::IsNullOrEmpty($previousToken)) {
         $secureToken = Read-Host "Read-only release-review token" -AsSecureString
         if ($secureToken.Length -eq 0) {
             throw "The release-review token cannot be empty."
@@ -86,6 +111,10 @@ try {
         }
         [Environment]::SetEnvironmentVariable($tokenName, $plainToken, "Process")
         $injectedToken = $true
+    }
+
+    if ($needsReviewToken -and -not $helpOnly -and $previousToken -match "\s") {
+        throw "The release-review token cannot contain whitespace."
     }
 
     Push-Location -LiteralPath $repoRoot

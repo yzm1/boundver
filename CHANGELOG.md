@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Restrict the short-lived release review token to the credentialed audit and harden the Bash and PowerShell launchers against executable and startup-file redirection.
+- Refresh the pinned Debian security snapshot to pick up the trixie OpenSSL fixes for CVE-2026-107494 and CVE-2026-124709.
+
 ## [0.19.0] - 2026-12-02
 
 ### Upgrade contract

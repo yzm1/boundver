@@ -553,14 +553,19 @@ def _run_bytes(
         raise ValueError("subprocess output limits must be non-negative")
 
     argv = list(command)
-    process_environment = env
+    # Only the trusted review audit receives this credential, under GH_TOKEN.
+    # Ordinary Git/GitHub commands and local helpers never inherit its input name.
+    source_environment = os.environ if env is None else env
+    process_environment = {
+        key: value
+        for key, value in source_environment.items()
+        if key.upper() != REVIEW_TOKEN_ENV
+    }
     if argv and argv[0] in {"git", "gh"}:
         original_name = argv[0]
         argv[0] = _trusted_tool(original_name, cwd, env)
         if original_name == "gh":
-            process_environment = sanitize_github_environment(
-                os.environ if env is None else env
-            )
+            process_environment = sanitize_github_environment(process_environment)
     try:
         process = subprocess.Popen(
             argv,
@@ -1864,9 +1869,15 @@ def _github_controls(
     )
     if not isinstance(security, dict) or any(
         not isinstance(security.get(name), dict)
-        or security[name].get("status") != "enabled"
+        or security[name].get("status") not in ("enabled", "disabled")
         for name in required_security_features
     ):
+        raise GateError(
+            "GitHub did not return complete repository security settings. "
+            "Check gh authentication for this environment and ensure the signed-in "
+            "account can read security settings for this repository."
+        )
+    if any(security[name]["status"] != "enabled" for name in required_security_features):
         raise GateError(
             "Dependabot security updates, secret scanning, and push protection "
             "must be enabled"
@@ -2470,6 +2481,7 @@ def _disposable_gate(repo: Path, remote: str, sha: str, tag: str) -> str:
         if _canonical_origin(configured_source) != REPOSITORY:
             raise GateError(f"{remote} is not canonical repository {REPOSITORY}")
         source = f"https://github.com/{REPOSITORY}.git"
+        print("[RUN] Preparing a disposable release checkout.", file=sys.stderr, flush=True)
         _git_result(
             repo,
             ("clone", "--quiet", source, str(checkout)),
@@ -2493,6 +2505,7 @@ def _disposable_gate(repo: Path, remote: str, sha: str, tag: str) -> str:
         audit_env["GITHUB_REPOSITORY"] = REPOSITORY
         audit_env["GH_TOKEN"] = token
         audit_env["PYTHON"] = Path(sys.executable).resolve().as_posix()
+        print("[RUN] Auditing the release review on GitHub.", file=sys.stderr, flush=True)
         _run(
             (bash, "scripts/audit_release_reviews.sh", sha, tag),
             cwd=repo,
@@ -2514,6 +2527,7 @@ def _disposable_gate(repo: Path, remote: str, sha: str, tag: str) -> str:
                 cwd=repo,
                 env=audit_env,
             )
+        print("[RUN] Installing locked release tools.", file=sys.stderr, flush=True)
         tooling = Path(temporary) / "t"
         _run(
             (sys.executable, "-I", "-m", "venv", str(tooling)),
@@ -2554,6 +2568,7 @@ def _disposable_gate(repo: Path, remote: str, sha: str, tag: str) -> str:
             cwd=checkout,
             env=tool_env,
         )
+        print("[RUN] Running the full candidate suite and reproducible package checks. This can take tens of minutes.", file=sys.stderr, flush=True)
         tool_env["PATH"] = str(tooling_bin) + os.pathsep + tool_env.get("PATH", "")
         _run(
             (
@@ -2569,6 +2584,7 @@ def _disposable_gate(repo: Path, remote: str, sha: str, tag: str) -> str:
             env=tool_env,
             timeout_seconds=MAX_RELEASE_CANDIDATE_SECONDS,
         )
+        print("[RUN] Checking package indexes before publication.", file=sys.stderr, flush=True)
         distributions = _distribution_files(checkout)
         python_dist = checkout / "python-dist"
         python_dist.mkdir()
