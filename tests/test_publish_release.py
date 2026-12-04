@@ -3805,13 +3805,26 @@ class PublishReleaseInterfaceTests(unittest.TestCase):
                 encoding="utf-8",
             )
             token = "synthetic-review-token"
+            shim_directory = Path(temporary) / "external-bin"
+            shim_directory.mkdir()
+            shim = shim_directory / "python3"
+            shim.write_text(
+                '#!/bin/bash\n'
+                'if declare -F startup_probe >/dev/null; then exit 99; fi\n'
+                'exec "$TEST_PYTHON" "$@"\n',
+                encoding="utf-8",
+            )
+            shim.chmod(0o755)
             startup_file = root / "bash-startup"
             startup_file.write_text("exit 98\n", encoding="utf-8")
             environment = dict(
                 os.environ,
                 BOUNDVER_RELEASE_REVIEW_TOKEN=token,
                 BASH_ENV=str(startup_file),
+                PATH=f"{shim_directory}{os.pathsep}{os.environ['PATH']}",
+                TEST_PYTHON=sys.executable,
             )
+            environment["BASH_FUNC_startup_probe%%"] = "() { :; }"
             for command, arguments, token_expected in (
                 ([str(wrapper)], ["check", "--tag", "v0.19.0"], True),
                 (["/bin/bash", "-px", str(wrapper)], ["check"], True),

@@ -62,6 +62,15 @@ for argument in "$@"; do
     esac
 done
 
+# An external Python shim can start another shell. Keep inherited startup
+# settings out of that process even when this Bash ignored them.
+shell_environment=(-u BASH_ENV -u ENV -u SHELLOPTS -u BASHOPTS)
+while IFS='=' read -r name _; do
+    case "$name" in
+        BASH_FUNC_*) shell_environment+=(-u "$name") ;;
+    esac
+done < <(/usr/bin/env)
+
 cd -P -- "$repo_root"
 if "$needs_token"; then
     if [[ -z "$review_token" ]]; then
@@ -81,4 +90,4 @@ if "$needs_token"; then
     export BOUNDVER_RELEASE_REVIEW_TOKEN="$review_token"
 fi
 
-exec "$python_path" -I "$python_script" "$@"
+exec /usr/bin/env "${shell_environment[@]}" "$python_path" -I "$python_script" "$@"
