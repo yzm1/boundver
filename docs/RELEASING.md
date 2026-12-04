@@ -742,8 +742,7 @@ ambient CI/cloud variables are not inherited. Inline parsers, environment
 creation, and pip/tool installation also start with Python isolated mode
 (`-I`), with pip retaining its own `--isolated` configuration mode. This
 isolates credentials; it does not provide a network sandbox. Candidate checks
-intentionally contact GitHub and package indexes. Before `check` or `start`, set
-`BOUNDVER_RELEASE_REVIEW_TOKEN` to a fine-grained token restricted to this
+intentionally contact GitHub and package indexes. For `check` or `start`, supply a fine-grained token restricted to this
 repository with read-only Contents, Issues, Metadata, and Pull requests access.
 The gate does not fall back to the maintainer's ambient `gh` token, and only the
 trusted review-audit subprocess receives this credential. That audit collects
@@ -759,6 +758,15 @@ launcher for that invocation, restores the caller's process environment, and
 zeroes the unmanaged plaintext buffer before returning. It also rejects a
 repository-local Python executable. Do not pass the token as a command-line
 argument or paste it into a terminal command.
+
+The local gate captures child output to enforce diagnostic limits. The full
+candidate suite and reproducible package checks can take tens of minutes
+between phase messages. To check whether local work is still active, use a
+second terminal and inspect process names and elapsed times:
+
+```bash
+ps -C python,python3,git,gh -o pid,etime,stat,comm
+```
 
 If subprocess containment fails or descendants keep output pipes open, the
 launcher fails the gate and reports a retained disposable workspace path.
@@ -784,13 +792,43 @@ $sha = git rev-parse HEAD
   --alias vX.Y --confirm "vX.Y.Z@$sha"
 ```
 
-On macOS or Linux, prompt without echoing and invoke the same Python launcher:
+On Linux, macOS, or WSL, use the checked-in Bash wrapper from a clean,
+current `main` checkout. Authenticate `gh` in the same environment first
+using its normal login flow. The operator enters the short-lived, read-only
+review token at the hidden terminal prompt. The review credential and the CLI
+login serve separate purposes. Neither wrapper retrieves the CLI login token.
 
 ```bash
-read -rsp "Read-only release-review token: " BOUNDVER_RELEASE_REVIEW_TOKEN
-export BOUNDVER_RELEASE_REVIEW_TOKEN
-python3 scripts/publish_release.py check --tag vX.Y.Z
+./scripts/publish_release.sh check --tag vX.Y.Z
 sha=$(git rev-parse HEAD)
+./scripts/publish_release.sh start --tag vX.Y.Z \
+  --alias vX.Y --confirm "vX.Y.Z@$sha"
+```
+
+For agents and unattended jobs, run the wrapper as an executable and keep
+credential entry with the operator or an approved secret injector. Supply
+`BOUNDVER_RELEASE_REVIEW_TOKEN` only to the launcher process. Without a
+credential, `check` and `start` require an interactive terminal. Help,
+`resume`, and `alias` require no review token. The Bash wrapper's executable
+entry point disables `BASH_ENV` and imported shell functions. Use a trusted
+login session and checkout. PowerShell profiles, executable search paths, and
+virtual environments are part of that trust boundary. Never place the token
+in chat, arguments, or files.
+
+The wrappers invoke the common Python launcher in isolated mode, reject
+repository-local Python launchers, and preserve its exit status. The Bash
+wrapper follows interpreter symlinks before accepting them. The Windows
+wrapper refuses Python paths and checkout roots that traverse reparse points.
+When changing these tools, run `python -m pytest -q tests/test_publish_release.py`
+with the repository's locked test environment. The launcher tests use synthetic
+credentials to check argument forwarding, isolation, tracing, subprocess
+inheritance, and noninteractive refusal. Exercise the native PowerShell help
+path on Windows and Bash on POSIX before treating a launcher change as ready.
+The Python entry point remains available for controlled automation that
+provides its own secure prompt or secret injection.
+
+```bash
+python3 scripts/publish_release.py check --tag vX.Y.Z
 python3 scripts/publish_release.py start --tag vX.Y.Z \
   --alias vX.Y --confirm "vX.Y.Z@$sha"
 ```

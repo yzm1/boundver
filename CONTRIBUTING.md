@@ -68,9 +68,10 @@ broader alias automatically.
 
 The maintainer tooling is repository-only and is intentionally omitted from the
 source distribution. In a clean, current `main` checkout, run
-`python3 scripts/publish_release.py check --tag vX.Y.Z`. Start promotion only
-through the script's explicitly confirmed `start` command; do not dispatch
-`publish.yml` or create release tags by hand.
+`./scripts/publish_release.sh check --tag vX.Y.Z` on Linux, macOS, or WSL,
+or `.\scripts\publish_release.ps1 check --tag vX.Y.Z` on Windows. Both
+prompt for the dedicated read-only review token. Use the launcher’s confirmed
+`start` command for promotion.
 
 Publishing an Action release to Marketplace is an owner-only consent step that
 must happen while publishing the prepared GitHub Release draft. An immutable

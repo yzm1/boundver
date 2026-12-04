@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -304,3 +305,32 @@ def test_release_review_audit_routes_every_api_call_through_the_retry_helper() -
         if "gh api" in line:
             assert "run_bounded_to_file" not in line
             assert "capture_bounded" not in line
+
+
+@pytest.mark.skipif(os.name != "posix", reason="requires executable shell fixtures")
+def test_release_review_audit_scopes_token_to_api_reader(tmp_path: Path) -> None:
+    git = tmp_path / "git"
+    git.write_text('#!/bin/sh\ntest "${GH_TOKEN+x}" != x\n', encoding="utf-8")
+    git.chmod(0o755)
+    reader = tmp_path / "reader"
+    reader.write_text(
+        '#!/bin/sh\ntest "$GH_TOKEN" = synthetic-review-token || exit 2\n'
+        'printf "credential reached API reader\\n"\nexit 1\n',
+        encoding="utf-8",
+    )
+    reader.chmod(0o755)
+    result = subprocess.run(
+        ["/bin/bash", "-p", str(ROOT / "scripts/audit_release_reviews.sh"), "a" * 40, "v0.19.1"],
+        env={
+            "PATH": f"{tmp_path}{os.pathsep}{os.defpath}",
+            "PYTHON": str(reader),
+            "GH_TOKEN": "synthetic-review-token",
+            "GITHUB_REPOSITORY": "yzm1/boundver",
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 1
+    assert result.stdout == "credential reached API reader\n"
+    assert "synthetic-review-token" not in result.stdout + result.stderr

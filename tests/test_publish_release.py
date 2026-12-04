@@ -462,7 +462,7 @@ class PublishReleaseInterfaceTests(unittest.TestCase):
         process.stderr = io.BytesIO(b"")
         process.wait.side_effect = [subprocess.TimeoutExpired(["verifier"], 1), 0]
         with mock.patch.object(publisher.subprocess, "Popen", return_value=process), mock.patch.object(
-            publisher, "os", SimpleNamespace(name="nt")
+            publisher, "os", SimpleNamespace(name="nt", environ=os.environ)
         ), mock.patch.object(publisher._release_platform, "terminate_windows_process_tree"):
             with self.assertRaisesRegex(
                 publisher.UnsafeSubprocessCleanupError, "uncertain containment"
@@ -550,7 +550,7 @@ class PublishReleaseInterfaceTests(unittest.TestCase):
         process.wait.side_effect = [
             KeyboardInterrupt(), subprocess.TimeoutExpired("fixture", 10), 0
         ]
-        with mock.patch.object(publisher, "os", SimpleNamespace(name="posix")), mock.patch.object(
+        with mock.patch.object(publisher, "os", SimpleNamespace(name="posix", environ=os.environ)), mock.patch.object(
             publisher.subprocess, "Popen", return_value=process
         ):
             with self.assertRaises(publisher.UnsafeSubprocessCleanupError):
@@ -577,7 +577,7 @@ class PublishReleaseInterfaceTests(unittest.TestCase):
                     with self.assertRaisesRegex(publisher.UnsafeSubprocessCleanupError, "workspace retained"):
                         with publisher._release_temporary_directory() as directory:
                             retained = Path(directory)
-                            with mock.patch.object(publisher, "os", SimpleNamespace(name="nt")), mock.patch.object(
+                            with mock.patch.object(publisher, "os", SimpleNamespace(name="nt", environ=os.environ)), mock.patch.object(
                                 publisher.subprocess, "Popen", return_value=process
                             ), mock.patch.object(
                                 publisher._release_platform, "terminate_windows_process_tree", side_effect=failure
@@ -2547,6 +2547,18 @@ class PublishReleaseInterfaceTests(unittest.TestCase):
             detail = publisher._github_controls(Path("."), SHA, TAG)
         self.assertIn("environments", detail)
 
+        def security_metadata_hidden(repo, repository, endpoint):
+            value = response(repo, repository, endpoint)
+            if endpoint == "repos/yzm1/boundver":
+                value = dict(value)
+                del value["security_and_analysis"]
+            return value
+
+        with mock.patch.object(
+            publisher, "_gh_json", side_effect=security_metadata_hidden
+        ), self.assertRaisesRegex(publisher.GateError, "Check gh authentication"):
+            publisher._github_controls(Path("."), SHA, TAG)
+
         def insecure_response(repo, repository, endpoint):
             value = response(repo, repository, endpoint)
             if endpoint == "repos/yzm1/boundver":
@@ -3776,6 +3788,98 @@ class PublishReleaseInterfaceTests(unittest.TestCase):
         self.assertIn("[Environment]::SetEnvironmentVariable", launcher)
         self.assertNotIn("ConvertFrom-SecureString", launcher)
         self.assertNotIn("Write-Host $plainToken", launcher)
+
+    @unittest.skipIf(os.name == "nt", "Bash wrapper is exercised on POSIX")
+    def test_bash_launcher_forwards_arguments_and_scopes_the_token(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "checkout with spaces"
+            scripts = root / "scripts"
+            scripts.mkdir(parents=True)
+            wrapper = scripts / "publish_release.sh"
+            shutil.copy2(REPO_ROOT / "scripts" / wrapper.name, wrapper)
+            (scripts / "publish_release.py").write_text(
+                "import json, os, sys\n"
+                "print(json.dumps([sys.argv[1:], os.getcwd(), sys.flags.isolated, "
+                "'BOUNDVER_RELEASE_REVIEW_TOKEN' in os.environ]))\n"
+                "sys.exit(7)\n",
+                encoding="utf-8",
+            )
+            token = "synthetic-review-token"
+            startup_file = root / "bash-startup"
+            startup_file.write_text("exit 98\n", encoding="utf-8")
+            environment = dict(
+                os.environ,
+                BOUNDVER_RELEASE_REVIEW_TOKEN=token,
+                BASH_ENV=str(startup_file),
+            )
+            for command, arguments, token_expected in (
+                ([str(wrapper)], ["check", "--tag", "v0.19.0"], True),
+                (["/bin/bash", "-px", str(wrapper)], ["check"], True),
+                ([str(wrapper)], ["check", "--help"], False),
+                ([str(wrapper)], ["resume", "--confirm", "value with spaces"], False),
+            ):
+                with self.subTest(arguments=arguments):
+                    result = subprocess.run(
+                        [*command, *arguments],
+                        cwd=temporary,
+                        env=environment,
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+                    self.assertEqual(result.returncode, 7, result.stderr)
+                    self.assertEqual(
+                        json.loads(result.stdout),
+                        [arguments, str(root.resolve()), 1, token_expected],
+                    )
+                    self.assertNotIn(token, result.stdout + result.stderr)
+
+    @unittest.skipIf(os.name == "nt", "Bash wrapper is exercised on POSIX")
+    def test_bash_launcher_refuses_missing_terminal_and_repo_local_python(self):
+        wrapper = REPO_ROOT / "scripts" / "publish_release.sh"
+        environment = os.environ.copy()
+        environment.pop("BOUNDVER_RELEASE_REVIEW_TOKEN", None)
+        common = {
+            "env": environment,
+            "capture_output": True,
+            "text": True,
+            "timeout": 30,
+            "start_new_session": True,
+        }
+        no_terminal = subprocess.run(
+            [str(wrapper), "start"], stdin=subprocess.DEVNULL, **common,
+        )
+        self.assertNotEqual(no_terminal.returncode, 0)
+        self.assertIn("requires an interactive terminal", no_terminal.stderr)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            scripts = Path(temporary) / "scripts"
+            scripts.mkdir()
+            shutil.copy2(wrapper, scripts / wrapper.name)
+            (scripts / "publish_release.py").touch()
+            (scripts / "python3").symlink_to(sys.executable)
+            environment["PATH"] = str(scripts)
+            local_python = subprocess.run(
+                [str(scripts / wrapper.name), "--help"], **common,
+            )
+        self.assertNotEqual(local_python.returncode, 0)
+        self.assertIn("Refusing a Python launcher inside the repository", local_python.stderr)
+
+    def test_release_review_token_does_not_reach_ordinary_subprocesses(self):
+        publisher = _load_script()
+        name = publisher.REVIEW_TOKEN_ENV
+        with mock.patch.dict(os.environ, {name: "synthetic-review-token"}):
+            for environment in (None, {**os.environ, name.lower(): "synthetic-token"}):
+                with self.subTest(explicit_environment=environment is not None):
+                    result = publisher._run(
+                        (
+                            sys.executable, "-I", "-c",
+                            f"import os; print(any(k.upper() == {name!r} for k in os.environ))",
+                        ),
+                        cwd=REPO_ROOT,
+                        env=environment,
+                    )
+                    self.assertEqual(result.stdout.strip(), "False")
 
     @unittest.skipUnless(os.name == "nt", "PowerShell wrapper is exercised on Windows")
     def test_powershell_launcher_help_needs_no_secret(self):

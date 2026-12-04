@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Restrict the short-lived release review token to the credentialed audit and harden the Bash and PowerShell launchers against executable and startup-file redirection.
+
 ## [0.19.0] - 2026-12-02
 
 ### Upgrade contract

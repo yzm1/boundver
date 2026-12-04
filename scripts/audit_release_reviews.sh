@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Audit every PR contributing to a release immediately before its tag is pushed.
+set +x
+set +a
 set -euo pipefail
 
 if [[ "$#" -ne 2 ]]; then
@@ -8,6 +10,9 @@ if [[ "$#" -ne 2 ]]; then
 fi
 : "${GH_TOKEN:?GH_TOKEN is required}"
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
+unset review_api_token
+review_api_token=$GH_TOKEN
+unset GH_TOKEN
 python_command=${PYTHON:-python3}
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 
@@ -141,7 +146,7 @@ run_github_api_bounded_to_file() {
   local label=$2
   local target=$3
   shift 3
-  "$python_command" -I "$script_dir/github_api_read.py" \
+  GH_TOKEN="$review_api_token" "$python_command" -I "$script_dir/github_api_read.py" \
     --output "$target" --limit "$limit" --label "$label" -- "$@"
 }
 
