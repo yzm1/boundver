@@ -2461,7 +2461,6 @@ print(json.dumps(payload, separators=(",", ":")))
         )
         self.assertEqual(dockerfile.count(f"FROM {base}"), 3)
         snapshot = (REPO_ROOT / "scripts/minimal_git/snapshot.sh").read_text(encoding="utf-8")
-        self.assertIn("snapshot.debian.org/archive/debian/20261126T235959Z", snapshot)
         self.assertIn(
             "# http://snapshot.debian.org/archive/debian/20261123T000000Z",
             snapshot,
@@ -2470,16 +2469,21 @@ print(json.dumps(payload, separators=(",", ":")))
             "# http://snapshot.debian.org/archive/debian-security/20261123T000000Z",
             snapshot,
         )
-        snapshot_stamps = set(
-            re.findall(
-                r"https://snapshot\.debian\.org/archive/(?:debian|debian-security)/"
-                r"(\d{8}T\d{6}Z)",
-                snapshot,
-            )
+        snapshot_stamps = re.findall(
+            r"https://snapshot\.debian\.org/archive/(debian|debian-security)/"
+            r"(\d{8}T\d{6}Z)",
+            snapshot,
         )
-        self.assertEqual(snapshot_stamps, {"20261126T235959Z"})
+        self.assertCountEqual(
+            snapshot_stamps,
+            [
+                ("debian", "20261126T235959Z"),
+                ("debian-security", "20261204T051318Z"),
+            ],
+        )
+        # Keep the reproducible build epoch anchored to the main archive.
         snapshot_time = datetime.datetime.strptime(
-            snapshot_stamps.pop(), "%Y%m%dT%H%M%SZ"
+            dict(snapshot_stamps)["debian"], "%Y%m%dT%H%M%SZ"
         ).replace(tzinfo=datetime.timezone.utc)
         epoch = re.search(r"(?m)^ENV SOURCE_DATE_EPOCH=(\d+)$", dockerfile)
         self.assertIsNotNone(epoch)
